@@ -1,0 +1,33 @@
+# Dependencies and build output
+node_modules/
+target/
+dist/
+dist-ssr/
+.tmp/
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# IDE and OS files
+.idea/
+.vscode/
+.DS_Store
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+
+# Local environment overrides
+.env.local
+.env.*.local
+
+# Workspace-local files not part of the main project
+.workbuddy/
+_docxwork/
+yangwang-crm/

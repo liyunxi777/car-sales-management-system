@@ -1,0 +1,73 @@
+server:
+  port: 8080
+  servlet:
+    context-path: /
+    encoding:
+      charset: UTF-8
+      enabled: true
+      force: true
+  tomcat:
+    uri-encoding: UTF-8
+
+spring:
+  application:
+    name: car-sales-server
+  profiles:
+    active: dev
+  mvc:
+    # 未匹配到任何路由时抛 NoHandlerFoundException，交给 GlobalExceptionHandler 返回统一 Result
+    throw-exception-if-no-handler-found: true
+  web:
+    resources:
+      # 关闭默认静态资源映射，否则 "/**" 会兜住所有未知路径返回 404 空体，绕过 NoHandlerFoundException
+      add-mappings: false
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 20MB
+  # 时间统一以 LocalDateTime 接收与返回；时区固定东八区
+  jackson:
+    time-zone: Asia/Shanghai
+    default-property-inclusion: non_null
+
+mybatis-plus:
+  mapper-locations: classpath*:/mapper/**/*.xml
+  type-aliases-package: com.carsales.entity
+  configuration:
+    map-underscore-to-camel-case: true
+    cache-enabled: false
+  global-config:
+    banner: false
+    db-config:
+      id-type: auto
+      logic-delete-field: deleted
+      logic-delete-value: 1
+      logic-not-delete-value: 0
+
+# 自定义配置（AppProperties）
+app:
+  jwt:
+    # 生产环境通过环境变量 APP_JWT_SECRET 覆盖，长度必须 >= 32 字节
+    secret: ${APP_JWT_SECRET:car-sales-default-secret-key-please-change-in-prod}
+    expire-seconds: 28800
+    header-name: Authorization
+    token-prefix: "Bearer "
+    issuer: car-sales
+  upload:
+    path: ${APP_UPLOAD_PATH:./upload}
+    image-max-size: 2097152
+    image-allow-extensions: jpg,jpeg,png
+    contract-max-size: 10485760
+    contract-allow-extensions: jpg,jpeg,png,pdf,doc,docx
+  cors:
+    allowed-origins: http://localhost:5173,http://127.0.0.1:5173
+  security:
+    max-login-fail-count: 5
+    lock-minutes: 10
+    initial-password: ${APP_INIT_PASSWORD:Car@123456}
+
+logging:
+  level:
+    root: info
+    com.carsales: debug
+    com.carsales.mapper: debug
