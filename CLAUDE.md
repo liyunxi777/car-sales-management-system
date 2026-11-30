@@ -43,7 +43,7 @@ end/
 ├── sql/                          # 脚本（按序执行）：schema.sql 建表 → dict.sql 编码字典 → init.sql 基础数据
 ├── car-sales-server/             # 后端 SpringBoot 工程
 │   └── src/main/java/com/carsales/
-│       ├── common/               # 统一返回、异常、常量、枚举、工具类
+│       ├── common/               # 统一返回、异常、常量、枚举、工具类、converter（Entity→VO）
 │       ├── config/               # 配置类（拦截器、跨域、静态资源、MyBatis）
 │       ├── annotation/           # 自定义注解（@RequireRole 等）
 │       ├── interceptor/          # 登录/权限拦截器
@@ -69,7 +69,8 @@ end/
         ├── assets/styles/        # variables.scss 变量、index.scss 全局样式与列表页公共类
         ├── composables/          # 组合式函数：useDict（字典）、usePagination（分页列表）、useLogout（退出）
         ├── layout/               # 主布局：index.vue + components/（SidebarMenu、SidebarItem、MessageBell）
-        ├── views/                # 页面（按模块分目录）：login、error/403|404、common/NotImplemented（占位）
+        ├── views/                # 页面（按模块分目录）：login、system/employee（员工管理）、
+                                  # error/403|404、common/NotImplemented（未开发模块的占位页）
         ├── router/               # routes.js（路由表 + 3.2 权限矩阵）、index.js（守卫）
         ├── store/                # Pinia：user（登录态/角色）、message（未读数/推送）、dict（字典缓存）
         ├── websocket/            # WebSocket 客户端封装（连接、心跳、指数退避重连、401 关闭）
@@ -97,32 +98,45 @@ end/
 **已完成（产物层面）**
 
 - ✅ 需求文档 v1.4 定稿：FR-1.x～FR-11.x、Q1–Q14 决策、6.4.1/6.5 全量编码字典、第 12 章里程碑。
-- ✅ 数据库设计：`sql/schema.sql`（16 张业务表）+ `sql/dict.sql`（24 个字典头 / 102 条字典项）+ `sql/init.sql`（基础数据），MySQL 8.0 实测通过。
+- ✅ 数据库设计：`sql/schema.sql`（16 张业务表）+ `sql/dict.sql`（25 个字典头 / 102 条字典项）+ `sql/init.sql`（基础数据），MySQL 8.0 实测通过。
 - ✅ 后端工程骨架：`car-sales-server`（Spring Boot 2.7.18 / JDK 17），统一返回/异常、枚举、JWT 工具、登录与角色拦截器、MyBatis-Plus 分页与自动填充、全局 `/api` 前缀；日志显示启动成功（18080），骨架测试 2/2 通过。
-- ✅ 前端工程骨架：`car-sales-web`（Vue 3.5 + Element Plus 2.14 + Vite 7 + Pinia 3 + vue-router 4 + Axios + ECharts 6 + decimal.js），`npm run lint` 0 error / 0 warning、`npm run build` 通过。已落地：登录页、主布局（侧边菜单按角色过滤 + 面包屑 + 消息铃铛 + 用户下拉）、路由与权限守卫、Axios 拦截器（2.7 错误处理约定）、字典/消息/用户 Pinia store、WebSocket 客户端（心跳 + 指数退避重连 + 去重 + 401 关闭）、`useDict`/`usePagination`/`useLogout` 组合式函数、校验规则与金额工具。
+- ✅ 一期认证登录：`AuthController` + `AuthService`（登录/当前用户/改密/续签/退出），落地 FR-1.1~FR-1.5；含连续失败锁定（5 次锁 10 分钟）、强制改密拦截、改密递增 `token_version`。单测 `AuthServiceImplTest` 16 项覆盖成功/账号不存在/密码错误/达阈值锁定/锁定拒绝/停用拒绝/改密三分支/续签/当前用户，全绿。契约见 `docs/api/01-认证登录-接口契约.md`。
+- ✅ 编码字典接口：`DictController` + `DictService`（`GET /api/dicts/{dictCode}`，需登录），前端 `useDict`/dict store 已对接。契约见 `docs/api/02-编码字典-接口契约.md`。
+- ✅ 一期员工管理：`EmployeeController` + `EmployeeService`（分页/详情/新增/改资料/改状态角色/重置密码），落地 FR-9.1~FR-9.3，仅 ADMIN。**无删除接口**（FR-9.2 离职置停用）。单测 `EmployeeServiceImplTest` 23 项，重点覆盖管理员保护（1011/1012）与服务端强制字段。契约见 `docs/api/03-员工管理-接口契约.md`。前端 `views/system/employee/` 列表页已落地（搜索区 + 工具栏 + 表格 + 分页 + 新增/编辑/调岗/重置密码弹窗），路由已从占位组件切换为真实页面。
+- ✅ 前端工程骨架：`car-sales-web`（Vue 3.5 + Element Plus 2.14 + Vite 7 + Pinia 3 + vue-router 4 + Axios + ECharts 6 + decimal.js），`npm run lint` 0 error / 0 warning、`npm run build` 通过。已落地：登录页、主布局（侧边菜单按角色过滤 + 面包屑 + 消息铃铛 + 用户下拉）、路由与权限守卫、Axios 拦截器（2.7 错误处理约定 + token 滑动续签单飞）、字典/消息/用户 Pinia store、WebSocket 客户端（心跳 + 指数退避重连 + 去重 + 401 关闭）、`useDict`/`usePagination`/`useLogout` 组合式函数、校验规则与金额工具、员工管理页。
 
 **已完成但存在缺口（一期开工前需修）**
 
-- ⚠️ JWT 有效期 `28800` 秒（8 小时），与 FR-1.4「30 分钟无操作退出」及 2.6 冲突，且无 `last_active` 续签机制；
-- ⚠️ `pom.xml` 缺 `spring-boot-starter-websocket` 与 EasyExcel 依赖（Q14 / FR-10.9 要求）；
-- ⚠️ `Employee` 实体有 `gender` 字段但 `t_employee` 表无该列；枚举实现为自定义 `IntegerCodeEnum`，与 6.4.1 规定的 `IEnum<Integer>` 口径不一致；
-- ⚠️ `dict.sql` 有 `Gender` 字典项（3 条）但未登记字典头；`WebConfigurer` 将 `/api/dicts/**` 整段免登录，与 3.3「所有接口校验登录」冲突，需确认是否例外；
-- ⚠️ `AppProperties` 无启动期集中校验；无 `/health`、`/ready` 标准端点、安全头、限流与优雅停机；
-- ⚠️ 接口层仅 `HealthController`（标注一期后删除）；`/api/auth/login`、`/api/dicts/{code}` 虽在拦截器白名单中，但接口本身不存在。
-- ⚠️ 前端 `car-sales-web` 仅有骨架与基础设施：所有业务页面均指向占位组件 `views/common/NotImplemented.vue`（路由与权限已按 3.2 矩阵配置），登录/字典/消息接口封装已就绪但后端未实现，无法联调；
-- ⚠️ 前端登录接口按 `/api/auth/login`、`/api/auth/current-user`、`/api/auth/change-password`、`/api/auth/logout` 约定封装于 `src/api/auth.js`，后端落地时如有调整须同步；
-- ⚠️ `vite.config.js` 代理目标由 `.env.development` 的 `VITE_PROXY_TARGET` 控制，当前为本机实测的 `18080`（`application.yml` 中为 8080，两处不一致待后端确认）；
-- ⚠️ 密码复杂度规则需求文档未定义，前端 `utils/validate.js` 仅做长度兜底（≥8 位），后端明确后需同步收紧。
+- ⚠️ `pom.xml` 缺 `spring-boot-starter-websocket` 与 EasyExcel 依赖（Q14 / FR-10.9 要求）。**已核实本机仓库无法补齐**：`spring-websocket` 只有 7.0.8、`spring-boot-starter-websocket` 只有 4.1.0（对应 Spring Framework 7 / Boot 4.x，与本项目 Boot 2.7.18 不兼容），EasyExcel 完全缺失。三期 WebSocket 与导出功能开工前必须先联网补齐对应版本；
+- ⚠️ 枚举实现为自定义 `IntegerCodeEnum`，与 6.4.1 规定的 `IEnum<Integer>` 口径不一致（`IntegerCodeEnum` 的 Javadoc 已记录原因：MP 的 IEnum 配合带方法体的枚举常量会编译失败），需确认是否接受该偏离；
+- ⚠️ 无 `/health`、`/ready` 标准端点、安全头、限流与优雅停机；
+- ⚠️ `HealthController` 仍存在（标注一期后删除）；其中 `/api/system/admin-check`、`/api/system/param-check` 为联调自检接口，一期验收前须整体删除；
+- ⚠️ **端口不一致**：`application.yml` 的 `server.port` 为 8080，但本机实际以 18080 启动（日志实测），前端 `.env.development` 的 `VITE_PROXY_TARGET` 暂按 18080 配置，需后端确认以哪个为准；
+- ⚠️ **审计字段类型不一致**：全库 18 张表的 `create_by`/`update_by` 为 `VARCHAR(64)`（`init.sql` 写入 `'system'`），而 `BaseEntity` 原声明为 `Long`——读取 admin 等行时会反序列化失败（登录链路硬阻塞）。本轮已将 `BaseEntity` 与 `MetaObjectHandler` 统一为 `String`，但 `sql/schema.sql` 与实体口径需再复核一次；
+- ⚠️ 密码复杂度规则需求文档未定义，前端 `utils/validate.js` 与后端 `ChangePasswordForm` 均只做长度兜底（≥8 位），后端明确后需同步收紧；
+- ⚠️ `POST /api/employees/{id}/reset-password` 不是显式 FR（依据 `AppProperties` 既有注释「重置密码时使用」推导），已纳入并在契约 §五 标注为待确认，如超出一期范围可直接删除；
+- ⚠️ 前端多数业务页面仍指向占位组件 `views/common/NotImplemented.vue`（仅员工管理页已落地）；消息中心接口（`/api/messages*`）与导出任务接口（`/api/export-tasks*`）前端已封装但后端未实现；
+- ⚠️ 未做端到端联调：后端 41 项单测全绿、前端 lint/build 通过，但未在真实 MySQL 上跑通「登录 → 拉字典 → 员工 CRUD → 续签 → 改密 → 退出」（需本机数据库凭据，命令行传密码会被安全策略拦截）。
+
+**已修复（本轮）**
+
+- ✅ JWT 有效期由 `28800`（8 小时）改为 `1800`（30 分钟），并新增 `POST /api/auth/refresh` + 前端拦截器「剩余不足一半时单飞续签」，落地 FR-1.4「无操作超时」语义；
+- ✅ 删除 `Employee` 实体的 `gender` 字段（需求 FR-9.1 员工无性别，`Gender` 字典仅属 `t_customer.gender`），该字段会让 MP 生成引用不存在列的 SQL；同时补回实体缺失的 `remark` 字段（表中有该列且 `init.sql` 在用）；
+- ✅ `sql/dict.sql` 补登 `Gender` 字典头（原 24 个头 / 25 个字典项，与需求 6.4.1 表格 25 行不符），同步修正 CLAUDE.md 与验收标准中的「24 个字典」为 25；
+- ✅ `WebConfigurer` 白名单由整段 `/api/auth/**` + `/api/dicts/**` 收窄为仅 `/api/auth/login`：改密/当前用户/续签/退出都需要登录态，字典按需求 3.3 须校验登录（登录页不需要任何下拉字典）；
+- ✅ `AppProperties` 补 `@PostConstruct` 启动期集中校验（JWT 密钥长度、有效期、登录安全参数、库存阈值不倒挂、CORS 来源非空），并补 `app.stock.default-alert-min/max` 配置项（FR-4.3 / FR-9.7 的「车型未配置阈值时兜底」此前无配置可读）；
+- ✅ 新增 `PageQuery` 分页入参基类（`pageSize` 上限 200 与 `MybatisPlusConfig` 的 `MAX_PAGE_SIZE` 对齐）；新增 `EmployeeConverter` 统一 Entity→VO 转换，避免认证与员工管理两处转换逻辑漂移；
+- ✅ 清理前端路由 22 处无人消费的 `external: true` 标记（与 `component: NotImplemented` 语义重复，两处需手工同步易失真），「是否已开发」改以 component 指向为唯一事实源。
 
 **未开始**
 
-- ⬜ 一期：登录权限 + 员工管理 + 品牌车型 + 车辆档案 + 库存
+- ⬜ 一期剩余：品牌车型 + 车辆档案 + 库存（登录权限、员工管理已完成）
 - ⬜ 二期：客户 + 跟进 + 订单 + 合同（**核心链路**）
 - ⬜ 三期：回访 + 个人中心 + 统计面板 + 导出 + WebSocket 实时消息（FR-11.x）
-- ⬜ 前端业务页面：员工/品牌车型/车辆/库存/客户/跟进/订单/合同/回访/统计/消息中心，均为占位，待对应后端接口就绪后逐模块实现
-- ⬜ 测试验收：业务层单测（状态机 / 金额 / 权限）与需求 12 条验收项均无覆盖
+- ⬜ 前端业务页面：品牌车型/车辆/库存/客户/跟进/订单/合同/回访/统计/消息中心，均为占位，待对应后端接口就绪后逐模块实现（员工管理页已完成）
+- ⬜ 测试验收：订单状态机 / 金额 / 数据归属权限的单测尚无覆盖（认证 16 项 + 员工 23 项已绿）；需求 12 条验收项均未走通
 
-**下一步顺序**：先修上述缺口 → 补依赖 → 一期认证登录与字典接口 → 前端登录页联调 → 按分层逐模块实现（后端接口与前端页面同步推进）→ 联调验收。
+**下一步顺序**：一期品牌车型接口（`t_brand`/`t_vehicle_model`，含 FR-9.4~9.7 停用而非删除、库存预警阈值配置）→ 车辆档案与库存 → 二期核心链路。每模块遵循 2.10：契约定稿 → 后端留壳 → 前端封装 → 双侧实现 → 联调。WebSocket/EasyExcel 依赖须先联网补齐（本机仓库版本不兼容），故三期相关功能排在依赖就绪之后。
 
 ---
 
@@ -314,6 +328,37 @@ end/
 - 单元测试用 JUnit 5 + Mockito；状态机、金额计算、权限校验必须有测试；
 - 代码格式：UTF-8、4 空格缩进、单行不超过 120 字符、禁止通配符 import。
 
+### 2.10 接口契约先行（前后端协同红线）
+
+前后端分离开发，**接口必须先留好再各自实现**，禁止一侧凭猜测写另一侧等着改。
+
+**契约先行**：每个模块开工前，先在 `docs/api/{模块}-接口契约.md` 写清该模块全部接口，内容包含：
+
+| 契约要素 | 说明 |
+| --- | --- |
+| 路径 + 方法 | 遵守 2.3 REST 规范（复数名词、状态命令例外） |
+| 权限 | 允许角色（对应需求 3.2 矩阵）+ 数据范围（本人/全部/只读） |
+| 入参 | 字段名、类型、是否必填、校验规则（与 2.4 一致）、所在 Query 或 Form |
+| 出参 | VO 字段名与类型，分页接口标明 `PageResult<T>` 结构 |
+| 业务错误码 | 该接口可能返回的 `ResultCode`，前端据此提示 |
+| 状态 | `已实现` / `契约已定，待后端` / `契约已定，待前端` / `草案` |
+
+**双侧预留**：契约定稿后，两侧各自把「壳」留出来，任一侧不阻塞另一侧：
+
+- 后端：`Controller` 路径与 `Service` 接口方法签名先落地，实现可暂抛 `BizException(ResultCode.SYSTEM_ERROR)` 或标 `// TODO 一期实现`；**禁止留返回假数据的实现**，避免前端误判已通；
+- 前端：`src/api/{模块}.js` 按契约封装完毕，页面可先对着封装开发；接口未实现时由 axios 拦截器统一提示，不在页面里 mock 数据冒充真实响应；
+- 前端封装的路径**只能来自契约文档**，禁止在页面里现编 URL（CLAUDE.md 2.7：页面内禁止直接写 axios 调用）。
+
+**单一事实源与变更流程**：
+
+- 契约文档是接口的事实源；`src/api/*.js` 与 `Controller` 都是它的实现，三者不一致时**以契约为准**，发现实现与契约冲突先提出再改；
+- 改路径、改字段名、改类型、加必填项，必须在**同一次提交**内同步：契约文档 + 后端（Controller/DTO/VO）+ 前端（api 封装/页面/类型），禁止只改一侧；
+- 字段口径不在契约里重复约定，但必须遵守：金额字符串（2.3）、BIGINT 转字符串（2.9）、时间 `yyyy-MM-dd HH:mm:ss`（2.3）、分页 `PageResult`（2.3）、业务码走 HTTP 200（2.3）；
+- 新增枚举/字典时，契约中引用 `DICT_CODE` 编码，同时改 `sql/dict.sql` 与需求 6.4.1/6.5（2.5）。
+
+**完成模块时的自查**（配合第五节第 4 条）：契约文档状态列是否已全部标为 `已实现`；前端 `src/api/` 是否无遗留的待实现路径；后端是否有 Controller 声明了契约里没有的接口（多余接口要么补契约要么删）。
+
+
 ---
 
 ## 三、注意事项（业务红线）
@@ -400,7 +445,7 @@ npm run format                      # Prettier 格式化 src 下的 js/vue/scss/
 
 # 数据库
 mysql -uroot -p car_sales -e "source sql/schema.sql"  # 1. 建表（16 张业务表 + 字典表 2 张，可重复执行）
-mysql -uroot -p car_sales -e "source sql/dict.sql"    # 2. 编码字典（24 个字典 / 102 条字典项）
+mysql -uroot -p car_sales -e "source sql/dict.sql"    # 2. 编码字典（25 个字典 / 102 条字典项）
 mysql -uroot -p car_sales -e "source sql/init.sql"    # 3. 基础数据（管理员 admin/Admin@123 + 演示品牌车型，幂等）
 ```
 

@@ -3,7 +3,6 @@ package com.carsales.entity;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.carsales.common.entity.BaseEntity;
 import com.carsales.common.enums.EmployeeStatus;
-import com.carsales.common.enums.Gender;
 import com.carsales.common.enums.Role;
 import lombok.Getter;
 import lombok.Setter;
@@ -15,6 +14,10 @@ import java.time.LocalDateTime;
  *
  * <p>登录安全字段：{@code loginFailCount} 连续失败次数、{@code lockUntil} 锁定截止时间、
  * {@code mustChangePwd} 是否强制改密、{@code tokenVersion} 改密后递增使旧 token 失效。</p>
+ *
+ * <p>注意：本表**不含性别字段**——需求 FR-9.1 的员工字段为
+ * 「姓名、账号、密码、角色、联系电话、状态」，性别只属于客户（{@code t_customer.gender}），
+ * 故实体不得声明 {@code gender}，否则 MyBatis-Plus 生成的 SQL 会引用不存在的列而报错。</p>
  */
 @Getter
 @Setter
@@ -36,9 +39,6 @@ public class Employee extends BaseEntity {
     /** 手机号 */
     private String phone;
 
-    /** 性别 */
-    private Gender gender;
-
     /** 在职状态：1 在职 / 0 停用 */
     private EmployeeStatus status;
 
@@ -59,4 +59,7 @@ public class Employee extends BaseEntity {
 
     /** 最近修改密码时间 */
     private LocalDateTime pwdUpdateTime;
+
+    /** 备注（对应 t_employee.remark，如「内置管理员账号」） */
+    private String remark;
 }

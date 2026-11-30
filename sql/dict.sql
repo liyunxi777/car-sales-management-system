@@ -11,7 +11,7 @@
 --  2. 业务表的状态字段仍存 TINYINT / CHAR(1) / VARCHAR 编码，不建物理外键；
 --     Java 侧用枚举（IEnum<Integer> / @EnumValue）映射，禁止散落魔法数字（CLAUDE.md 2.5）。
 --  3. 0 值语义统一：
---       1/0  —— 有效/失效类（EmployeeStatus、EnableStatus、ReadStatus）
+--       1/0  —— 有效/失效类（EmployeeStatus、EnableStatus、ReadStatus；Gender 的 0=未知亦按本类，默认 0）
 --       1..n —— 进行中类，不出现 0（VisitTaskStatus、AlertHandleStatus、ExportStatus）
 --     其余字典从 1 开始编号，不出现 0。
 --  4. 下拉框加载：GET /api/dicts/{dictCode} 返回 t_dict_item，按 sort_no 升序，enabled=1。
@@ -74,6 +74,7 @@ INSERT INTO `t_dict` (`dict_code`, `dict_name`, `column_name`, `value_type`, `ze
 ('FuelType',           '燃油类型',           'vehicle_model.fuel_type / vehicle.fuel_type', 'TINYINT', NULL, ''),
 ('GearboxType',        '变速箱类型',         'vehicle_model.gearbox_type',    'TINYINT', NULL,           ''),
 ('CustomerSource',     '客户来源',           'customer.source',               'TINYINT', NULL,           'FR-3.1 含「车展」，编码 5 覆盖'),
+('Gender',             '客户性别',           'customer.gender',               'TINYINT', 'VALID_INVALID','0 未知为默认值（有效/失效类语义）；仅客户表使用，员工表无性别字段'),
 ('IntentLevel',        '意向等级',           'customer.intent_level',         'CHAR',    NULL,           '见需求 6.3，H/A/B/C'),
 ('CustomerStatus',     '客户状态',           'customer.status',               'TINYINT', NULL,           '收款确认后置「已成交」'),
 ('FollowWay',          '跟进方式',           'customer_follow.way',           'TINYINT', NULL,           '回访方式复用本字典'),

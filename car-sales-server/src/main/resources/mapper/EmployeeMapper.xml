@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.carsales.mapper.EmployeeMapper">
+
+    <!--
+      统计在职管理员数量并加排他锁。
+      显式列名（CLAUDE.md 2.5：禁止 SELECT *）；此处 COUNT(1) 只取行数，不返回业务列。
+      FOR UPDATE 用于串行化「停用/调岗管理员」的并发操作，防止两名管理员互相停用后
+      系统失去最后一名 ADMIN，详见 EmployeeMapper#countActiveAdminsForUpdate 的说明。
+
+      条件口径：role='ADMIN' 且 status=1（EmployeeStatus.ON_JOB）且 deleted=0。
+      deleted=0 显式书写而非依赖 MP 逻辑删除插件：自定义 XML 语句不会自动追加逻辑删除条件。
+    -->
+    <select id="countActiveAdminsForUpdate" resultType="int">
+        SELECT COUNT(1)
+        FROM t_employee
+        WHERE role = 'ADMIN'
+          AND status = 1
+          AND deleted = 0
+        FOR UPDATE
+    </select>
+
+</mapper>

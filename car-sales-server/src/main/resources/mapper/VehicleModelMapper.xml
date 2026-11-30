@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.carsales.mapper.VehicleModelMapper">
+
+    <!--
+      车型 VO 映射。显式列名 + resultMap（CLAUDE.md 2.5：禁止 SELECT *）。
+      两表都带 deleted = 0：自定义 XML 不会自动追加逻辑删除条件。
+      brandName 用 LEFT JOIN 而非 INNER JOIN——即使品牌行异常缺失，车型仍应能查出，
+      此时 brandName 为 null，由前端降级显示，不应整行消失。
+    -->
+    <resultMap id="ModelVoMap" type="com.carsales.vo.VehicleModelVO">
+        <id column="id" property="id"/>
+        <result column="brand_id" property="brandId"/>
+        <result column="brand_name" property="brandName"/>
+        <result column="model_name" property="modelName"/>
+        <result column="price_min" property="priceMin"/>
+        <result column="price_max" property="priceMax"/>
+        <result column="stock_alert_min" property="stockAlertMin"/>
+        <result column="stock_alert_max" property="stockAlertMax"/>
+        <result column="status" property="status"/>
+        <result column="remark" property="remark"/>
+        <result column="create_time" property="createTime"/>
+    </resultMap>
+
+    <sql id="ModelColumns">
+        m.id, m.brand_id, m.model_name, m.price_min, m.price_max,
+        m.stock_alert_min, m.stock_alert_max, m.status, m.remark, m.create_time,
+        b.brand_name
+    </sql>
+
+    <sql id="ModelJoin">
+        FROM t_vehicle_model m
+        LEFT JOIN t_brand b ON m.brand_id = b.id AND b.deleted = 0
+        WHERE m.deleted = 0
+    </sql>
+
+    <!-- 分页查询：排序固定为品牌、车型名，保证翻页顺序稳定 -->
+    <select id="selectModelPage" resultMap="ModelVoMap">
+        SELECT <include refid="ModelColumns"/>
+        <include refid="ModelJoin"/>
+        <if test="q.brandId != null">
+            AND m.brand_id = #{q.brandId}
+        </if>
+        <if test="q.status != null">
+            AND m.status = #{q.status}
+        </if>
+        <if test="q.keyword != null and q.keyword != ''">
+            AND m.model_name LIKE CONCAT('%', #{q.keyword}, '%')
+        </if>
+        ORDER BY m.brand_id ASC, m.model_name ASC, m.id ASC
+    </select>
+
+    <!-- 详情：带 brandName，便于前端直接展示而不必再查品牌 -->
+    <select id="selectModelDetail" resultMap="ModelVoMap">
+        SELECT <include refid="ModelColumns"/>
+        <include refid="ModelJoin"/>
+          AND m.id = #{id}
+    </select>
+
+    <resultMap id="ModelOptionMap" type="com.carsales.vo.ModelOptionVO">
+        <id column="id" property="id"/>
+        <result column="brand_id" property="brandId"/>
+        <result column="model_name" property="modelName"/>
+        <result column="price_min" property="priceMin"/>
+        <result column="price_max" property="priceMax"/>
+        <result column="stock_alert_min" property="stockAlertMin"/>
+        <result column="stock_alert_max" property="stockAlertMax"/>
+    </resultMap>
+
+    <!--
+      启用车型下拉选项。仅 status = 1（EnableStatus.ENABLED）：
+      停用的车型不应再被新车辆/新客户选用，但历史数据仍能通过详情接口译码。
+      同时下发指导价与预警阈值，供车辆录入表单预填、库存预警直接取值（见契约 §五.10）。
+    -->
+    <select id="selectEnabledOptions" resultMap="ModelOptionMap">
+        SELECT m.id, m.brand_id, m.model_name, m.price_min, m.price_max,
+               m.stock_alert_min, m.stock_alert_max
+        FROM t_vehicle_model m
+        WHERE m.deleted = 0
+          AND m.status = 1
+        <if test="brandId != null">
+            AND m.brand_id = #{brandId}
+        </if>
+        ORDER BY m.brand_id ASC, m.model_name ASC, m.id ASC
+    </select>
+
+</mapper>

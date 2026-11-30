@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.carsales.mapper.BrandMapper">
+
+    <!--
+      批量统计品牌下的未删除车型数。
+      显式 deleted = 0：自定义 XML 语句不会自动追加 MyBatis-Plus 的逻辑删除条件，
+      漏写会把已删除车型也算进去，导致品牌无法删除。
+      只返回 cnt > 0 的行，调用方对缺失的 brandId 按 0 处理。
+    -->
+    <select id="countModelsByBrandIds" resultType="java.util.HashMap">
+        SELECT brand_id AS brandId, COUNT(1) AS cnt
+        FROM t_vehicle_model
+        WHERE deleted = 0
+          AND brand_id IN
+        <foreach collection="brandIds" item="bid" open="(" separator="," close=")">
+            #{bid}
+        </foreach>
+        GROUP BY brand_id
+        HAVING COUNT(1) > 0
+    </select>
+
+</mapper>

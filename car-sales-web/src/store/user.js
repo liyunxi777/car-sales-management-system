@@ -45,7 +45,9 @@ export const useUserStore = defineStore('user', () => {
     const res = await loginApi(form)
     const data = res.data || {}
     token.value = data.token || ''
-    setToken(token.value)
+    // 必须把后端下发的有效期一并存入，否则 utils/request.js 的续签节流
+    // （shouldRefreshToken）拿不到过期时间戳，FR-1.4 的滑动会话不会生效
+    setToken(token.value, data.tokenExpireSeconds)
     // 后端返回的用户信息（id/name/role/account 等）整体缓存，刷新页面时恢复
     const user = data.employee || data.user || data
     userInfo.value = user

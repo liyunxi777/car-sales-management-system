@@ -1,10 +1,12 @@
 package com.carsales.interceptor;
 
+import com.carsales.annotation.AllowMustChangePwd;
 import com.carsales.annotation.Anonymous;
 import com.carsales.common.context.LoginUser;
 import com.carsales.common.context.UserContext;
 import com.carsales.common.enums.Role;
 import com.carsales.common.exception.AuthException;
+import com.carsales.common.exception.BizException;
 import com.carsales.common.results.ResultCode;
 import com.carsales.common.util.JwtUtil;
 import com.carsales.entity.Employee;
@@ -83,6 +85,17 @@ public class AuthInterceptor implements HandlerInterceptor {
         Integer tokenVersion = claims.get("ver", Integer.class);
         if (employee.getTokenVersion() != null && !employee.getTokenVersion().equals(tokenVersion)) {
             throw new AuthException(ResultCode.TOKEN_EXPIRED);
+        }
+
+        // 强制修改密码拦截（FR-1.3 / FR-9.1）：首次登录或密码被重置后，
+        // 除 @AllowMustChangePwd 标注的接口（current-user、change-password）外全部拦下，
+        // 否则用户能绕过改密直接使用业务功能。
+        // 抛 BizException 而非 AuthException：1009 走 HTTP 200 + 业务码，
+        // 前端据此引导改密；若抛 401 会被前端当成登录失效清掉 token，陷入死循环。
+        if (employee.getMustChangePwd() != null && employee.getMustChangePwd() == 1
+                && !handlerMethod.hasMethodAnnotation(AllowMustChangePwd.class)
+                && !handlerMethod.getBeanType().isAnnotationPresent(AllowMustChangePwd.class)) {
+            throw new BizException(ResultCode.PASSWORD_NEED_CHANGE);
         }
 
         UserContext.set(new LoginUser(employee.getId(), employee.getName(),

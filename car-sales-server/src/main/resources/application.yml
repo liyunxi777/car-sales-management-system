@@ -49,7 +49,8 @@ app:
   jwt:
     # 生产环境通过环境变量 APP_JWT_SECRET 覆盖，长度必须 >= 32 字节
     secret: ${APP_JWT_SECRET:car-sales-default-secret-key-please-change-in-prod}
-    expire-seconds: 28800
+    # 30 分钟（CLAUDE.md 2.6）；FR-1.4「无操作超时」由前端调 POST /api/auth/refresh 滑动续期实现
+    expire-seconds: 1800
     header-name: Authorization
     token-prefix: "Bearer "
     issuer: car-sales
@@ -65,6 +66,10 @@ app:
     max-login-fail-count: 5
     lock-minutes: 10
     initial-password: ${APP_INIT_PASSWORD:Car@123456}
+  # 库存预警：车型未配置阈值时用此默认值兜底（FR-4.3 / FR-9.7）
+  stock:
+    default-alert-min: 2
+    default-alert-max: 20
 
 logging:
   level:

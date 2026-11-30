@@ -26,6 +26,11 @@ export function getCurrentUser() {
   return http.get('/auth/current-user')
 }
 
+// 注意：`POST /api/auth/refresh` 刻意不在此封装。
+// 续签完全由 axios 请求拦截器按「剩余有效期不足一半」自动触发（utils/request.js），
+// 页面没有调用需求；若在此封装会形成 request.js ↔ api/auth.js 的循环依赖，
+// 且 URL 会同时出现在两处，违反 CLAUDE.md 2.10 的单一事实源约定。
+
 /**
  * 修改本人密码（FR-1.5 / FR-8.2，必须验证原密码）。
  * @param {{oldPassword: string, newPassword: string}} data

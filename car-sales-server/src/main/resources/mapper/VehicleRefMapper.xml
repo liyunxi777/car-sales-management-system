@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.carsales.mapper.VehicleRefMapper">
+
+    <!--
+      车辆引用统计（只读）。服务于 FR-9.6「品牌/车型被车辆档案引用后不可删除」。
+
+      所有语句恒含 deleted = 0：本 Mapper 走自定义 XML，MyBatis-Plus 的逻辑删除
+      不会自动追加该条件，漏写会把已删除车辆也算进引用数，导致无法删除本应可删的车型。
+    -->
+
+    <!-- 单车型引用数。idx_vehicle_model 覆盖该条件 -->
+    <select id="countByModelId" resultType="long">
+        SELECT COUNT(1)
+        FROM t_vehicle
+        WHERE model_id = #{modelId}
+          AND deleted = 0
+    </select>
+
+    <!--
+      批量车型引用数。列表页用它一次性标记 referenced，避免 N+1 查询。
+      只返回 cnt > 0 的行，减少传输量；调用方对缺失的 modelId 按 0 处理。
+      HAVING 而非 WHERE：cnt 是聚合结果。
+    -->
+    <select id="countByModelIds" resultType="java.util.HashMap">
+        SELECT model_id AS modelId, COUNT(1) AS cnt
+        FROM t_vehicle
+        WHERE deleted = 0
+          AND model_id IN
+        <foreach collection="modelIds" item="mid" open="(" separator="," close=")">
+            #{mid}
+        </foreach>
+        GROUP BY model_id
+        HAVING COUNT(1) > 0
+    </select>
+
+    <!--
+      品牌下的车辆总数：t_vehicle 只有 model_id，需 JOIN t_vehicle_model 取 brand_id。
+      两表都要带 deleted = 0——车型已删除时，其下车辆不应再计入品牌引用数。
+    -->
+    <select id="countByBrandId" resultType="long">
+        SELECT COUNT(1)
+        FROM t_vehicle v
+        INNER JOIN t_vehicle_model m ON v.model_id = m.id AND m.deleted = 0
+        WHERE m.brand_id = #{brandId}
+          AND v.deleted = 0
+    </select>
+
+</mapper>

@@ -35,6 +35,8 @@ public enum ResultCode {
     PASSWORD_SAME_AS_OLD(1008, "新密码不能与原密码相同"),
     PASSWORD_NEED_CHANGE(1009, "首次登录或密码已被重置，请先修改密码"),
     EMPLOYEE_NOT_FOUND(1010, "员工不存在"),
+    LAST_ADMIN_PROTECTED(1011, "系统至少需保留一名在职管理员，不能停用或调走最后一名管理员"),
+    SELF_OPERATION_DENIED(1012, "不允许对当前登录账号执行该操作"),
 
     // ========== 20xx 权限 ==========
     FORBIDDEN(2001, "无权限执行该操作"),
@@ -56,6 +58,9 @@ public enum ResultCode {
     BRAND_IN_USE(3012, "品牌已被车型引用，只能停用"),
     MODEL_IN_USE(3013, "车型已被车辆引用，只能停用"),
     DATA_VERSION_CONFLICT(3014, "数据已被他人修改，请刷新后重试"),
+    MODEL_BRAND_LOCKED(3015, "车型已被车辆引用，不允许变更所属品牌"),
+    PRICE_RANGE_INVALID(3016, "指导价区间下限不能大于上限"),
+    ALERT_RANGE_INVALID(3017, "库存预警下限不能大于上限"),
 
     // ========== 40xx 业务状态 ==========
     ORDER_STATUS_NOT_ALLOWED(4001, "订单当前状态不允许该操作"),

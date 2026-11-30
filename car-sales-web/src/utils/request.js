@@ -1,6 +1,6 @@
 import axios from 'axios'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { getToken, clearAuth } from '@/utils/auth'
+import { getToken, setToken, clearAuth, shouldRefreshToken } from '@/utils/auth'
 import { CODE_SUCCESS, CODE_UNAUTHORIZED } from '@/utils/constants'
 
 /**
@@ -25,6 +25,48 @@ const service = axios.create({
 
 /** 401 只弹一次提示，避免并发请求刷屏 */
 let unauthorizedNotified = false
+
+/**
+ * 进行中的续签 Promise（single-flight）。
+ *
+ * 页面初始化常并发十几个请求，若每个都各自续签，会同时打出十几个 /refresh。
+ * 这里让首个请求真正发起续签，其余请求复用同一个 Promise，只打一次。
+ */
+let refreshing = null
+
+/**
+ * 续签 token，保证并发下只请求一次。
+ *
+ * 用裸 axios 而非 `service`：一是避免 `/refresh` 再走请求拦截器造成无限递归，
+ * 二是避免 `api/auth.js` → `utils/request.js` → `api/auth.js` 的循环依赖。
+ *
+ * 续签失败时**不**清除登录态：token 可能仍有效（如网络抖动、后端临时不可用），
+ * 让它自然过期再由响应拦截器按 401 处理，避免把用户提前踢下线。
+ */
+function ensureTokenRefreshed() {
+  if (refreshing) return refreshing
+
+  refreshing = axios
+    .post(`${import.meta.env.VITE_API_BASE_URL || '/api'}/auth/refresh`, null, {
+      headers: { Authorization: `Bearer ${getToken()}` },
+      timeout: 10000
+    })
+    .then(response => {
+      const body = response.data
+      // 后端契约：Result<TokenVO>，data 为 { token, tokenExpireSeconds }
+      if (body && body.code === CODE_SUCCESS && body.data?.token) {
+        setToken(body.data.token, body.data.tokenExpireSeconds)
+      }
+    })
+    .catch(() => {
+      // 续签失败静默忽略，原 token 仍会随请求发出
+    })
+    .finally(() => {
+      refreshing = null
+    })
+
+  return refreshing
+}
 
 /**
  * 清除登录态并跳登录页。
@@ -52,9 +94,20 @@ function handleUnauthorized(message) {
   }
 }
 
-// 请求拦截：带上 Authorization
+// 请求拦截：带上 Authorization，并按需续签 token
 service.interceptors.request.use(
-  config => {
+  async config => {
+    // 登录接口本身不需要 token，也不触发续签
+    if (config.url === '/auth/login') {
+      return config
+    }
+
+    // 滑动会话（FR-1.4）：剩余有效期不足一半时续签，保证「有操作就不掉线」
+    if (shouldRefreshToken()) {
+      await ensureTokenRefreshed()
+    }
+
+    // 续签可能失败，这里重新读取，确保带上最新 token
     const token = getToken()
     if (token) {
       config.headers.Authorization = `Bearer ${token}`

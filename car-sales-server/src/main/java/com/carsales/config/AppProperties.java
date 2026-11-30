@@ -4,7 +4,10 @@ import lombok.Getter;
 import lombok.Setter;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.stereotype.Component;
+import org.springframework.util.StringUtils;
 
+import javax.annotation.PostConstruct;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -29,14 +32,23 @@ public class AppProperties {
     /** 登录安全策略 */
     private Security security = new Security();
 
+    /** 库存预警策略 */
+    private Stock stock = new Stock();
+
     @Getter
     @Setter
     public static class Jwt {
         /** 签名密钥，生产环境必须通过环境变量覆盖，长度 ≥ 32 字节 */
         private String secret = "car-sales-default-secret-key-please-change-in-prod";
 
-        /** token 有效期（秒），默认 8 小时 */
-        private long expireSeconds = 28800L;
+        /**
+         * token 有效期（秒），默认 30 分钟（CLAUDE.md 2.6）。
+         *
+         * <p>配合 {@code POST /api/auth/refresh} 实现 FR-1.4「30 分钟<b>无操作</b>自动退出」：
+         * 前端在活动时节流续签，无操作超过有效期则 token 自然过期、被拦截器判 401。
+         * 不要为了省事把此值调大，那会让「无操作超时」失效。</p>
+         */
+        private long expireSeconds = 1800L;
 
         /** token 请求头名称 */
         private String headerName = "Authorization";
@@ -87,5 +99,55 @@ public class AppProperties {
 
         /** 初始密码（新建员工与重置密码时使用） */
         private String initialPassword = "Car@123456";
+    }
+
+    @Getter
+    @Setter
+    public static class Stock {
+        /**
+         * 车型未配置库存预警下限时的系统默认值（FR-4.3 / FR-9.7）。
+         * 在库数低于此值触发「低于下限」预警。
+         */
+        private int defaultAlertMin = 2;
+
+        /**
+         * 车型未配置库存预警上限时的系统默认值。
+         * 在库数高于此值提示积压。
+         */
+        private int defaultAlertMax = 20;
+    }
+
+    /**
+     * 启动期集中校验配置项，避免错误配置在运行期才暴露（如 JWT 密钥过短、阈值倒挂）。
+     *
+     * <p>校验失败直接抛异常阻止启动：这些配置一旦错误，登录或库存预警会静默失效，
+     * 排查成本远高于启动失败。</p>
+     */
+    @PostConstruct
+    public void validate() {
+        if (jwt.secret == null || jwt.secret.getBytes(StandardCharsets.UTF_8).length < 32) {
+            throw new IllegalStateException(
+                    "app.jwt.secret 长度不足 32 字节，无法用于 HS256 签名，请通过 APP_JWT_SECRET 覆盖");
+        }
+        if (jwt.expireSeconds <= 0) {
+            throw new IllegalStateException("app.jwt.expire-seconds 必须为正数，当前：" + jwt.expireSeconds);
+        }
+        if (security.maxLoginFailCount <= 0 || security.lockMinutes <= 0) {
+            throw new IllegalStateException("app.security 的失败次数与锁定时长必须为正数");
+        }
+        if (!StringUtils.hasText(security.initialPassword)) {
+            throw new IllegalStateException("app.security.initial-password 不能为空");
+        }
+        if (stock.defaultAlertMin < 0 || stock.defaultAlertMax <= 0) {
+            throw new IllegalStateException("app.stock 默认预警阈值不能为负，且上限须大于 0");
+        }
+        if (stock.defaultAlertMin > stock.defaultAlertMax) {
+            throw new IllegalStateException(String.format(
+                    "app.stock 默认预警下限(%d)不得大于上限(%d)，否则所有车型恒触发预警",
+                    stock.defaultAlertMin, stock.defaultAlertMax));
+        }
+        if (cors.allowedOrigins == null || cors.allowedOrigins.isEmpty()) {
+            throw new IllegalStateException("app.cors.allowed-origins 不能为空，否则前端跨域请求全部失败");
+        }
     }
 }
