@@ -10,10 +10,18 @@
             clearable
             style="width: 180px"
             @keyup.enter="doSearch"
+            @clear="doSearch"
+            @change="doSearch"
           />
         </el-form-item>
         <el-form-item label="跟进方式">
-          <el-select v-model="query.followWay" placeholder="全部" clearable style="width: 130px">
+          <el-select
+            v-model="query.followWay"
+            placeholder="全部"
+            clearable
+            style="width: 130px"
+            @change="doSearch"
+          >
             <el-option
               v-for="item in followWayOptions"
               :key="item.value"
@@ -29,6 +37,7 @@
             clearable
             filterable
             style="width: 150px"
+            @change="doSearch"
           >
             <el-option
               v-for="item in salesOptions"
@@ -47,6 +56,7 @@
             start-placeholder="开始日期"
             end-placeholder="结束日期"
             style="width: 240px"
+            @change="doSearch"
           />
         </el-form-item>
         <el-form-item>

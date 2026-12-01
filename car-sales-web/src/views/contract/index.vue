@@ -9,8 +9,15 @@
         class="search-input"
         @keyup.enter="doSearch"
         @clear="doSearch"
+        @change="doSearch"
       />
-      <el-select v-model="query.status" placeholder="合同状态" clearable class="search-select">
+      <el-select
+        v-model="query.status"
+        placeholder="合同状态"
+        clearable
+        class="search-select"
+        @change="doSearch"
+      >
         <el-option
           v-for="opt in statusOptions"
           :key="opt.value"
@@ -25,6 +32,7 @@
           value-format="YYYY-MM-DD"
           placeholder="签约开始"
           style="width: 150px"
+          @change="doSearch"
         />
         <span class="date-range__sep">至</span>
         <el-date-picker
@@ -33,6 +41,7 @@
           value-format="YYYY-MM-DD"
           placeholder="签约结束"
           style="width: 150px"
+          @change="doSearch"
         />
       </div>
       <el-button type="primary" @click="doSearch">查询</el-button>

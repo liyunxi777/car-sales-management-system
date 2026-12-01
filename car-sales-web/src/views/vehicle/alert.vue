@@ -4,7 +4,13 @@
     <div class="search-bar">
       <el-form :model="query" inline @submit.prevent>
         <el-form-item label="处理状态">
-          <el-select v-model="query.handleStatus" placeholder="全部" clearable style="width: 130px">
+          <el-select
+            v-model="query.handleStatus"
+            placeholder="全部"
+            clearable
+            style="width: 130px"
+            @change="search"
+          >
             <el-option
               v-for="item in handleStatusOptions"
               :key="item.value"
@@ -14,7 +20,13 @@
           </el-select>
         </el-form-item>
         <el-form-item label="预警类型">
-          <el-select v-model="query.alertType" placeholder="全部" clearable style="width: 130px">
+          <el-select
+            v-model="query.alertType"
+            placeholder="全部"
+            clearable
+            style="width: 130px"
+            @change="search"
+          >
             <el-option
               v-for="item in alertTypeOptions"
               :key="item.value"
@@ -96,6 +108,7 @@
  * 库存预警页（需求 5.4，FR-4.4）。
  * 权限：查询四角色；标记已处理 ADMIN、STOCK（后端双重校验）。
  */
+import { onMounted } from 'vue'
 import { Refresh, Search } from '@element-plus/icons-vue'
 import { pageStockAlerts, handleStockAlert } from '@/api/vehicle'
 import { usePagination } from '@/composables/usePagination'
@@ -136,4 +149,8 @@ async function handle(row) {
     // 拦截器已提示（如 4016 已处理）
   }
 }
+
+onMounted(() => {
+  load()
+})
 </script>

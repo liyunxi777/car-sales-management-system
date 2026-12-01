@@ -26,6 +26,7 @@
               start-placeholder="开始日期"
               end-placeholder="结束日期"
               style="width: 240px"
+              @change="loadData"
             />
           </el-form-item>
           <el-form-item>
@@ -136,13 +137,14 @@
  *   品牌/车型/销售顾问维度），销售统计权限与后端 @RequireRole 一致，避免越权调用；
  * - SALES / STOCK：欢迎区 + 常用功能快捷入口 + 进度说明（不请求统计接口）。
  */
-import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
+import { computed, nextTick, onActivated, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { Lock, User, UserFilled, Van, Search } from '@element-plus/icons-vue'
 import * as echarts from 'echarts'
 import { useUserStore } from '@/store/user'
 import { getSalesStatistics } from '@/api/statistics'
 import { ROLE, ROLE_NAME } from '@/utils/constants'
+import { CHART, CHART_PALETTE } from '@/utils/chartTheme'
 
 const router = useRouter()
 const userStore = useUserStore()
@@ -209,6 +211,8 @@ async function loadData() {
   Object.keys(data).forEach(k => delete data[k])
   Object.assign(data, res?.data || {})
   renderCharts()
+  // 渲染后按当前容器尺寸重算：防异步回来时容器 0 宽高（keep-alive 切页竞态）
+  nextTick(onResize)
 }
 
 function renderCharts() {
@@ -217,51 +221,118 @@ function renderCharts() {
   renderModel()
 }
 
+/**
+ * 取容器上的 ECharts 实例；没有则新建。
+ * 用 getInstanceByDom 兜底：keep-alive 切页后 DOM 重挂 / 实例已 dispose 时，
+ * 避免拿旧实例往脱离文档的画布上 setOption 导致空白。
+ */
+function getChart(chartVar, el) {
+  if (!el) return chartVar
+  return echarts.getInstanceByDom(el) || echarts.init(el)
+}
+
 function renderTrend() {
-  if (!trendChart && trendRef.value) trendChart = echarts.init(trendRef.value)
+  trendChart = getChart(trendChart, trendRef.value)
   if (!trendChart) return
   const trend = data.monthlyTrend || []
-  trendChart.setOption({
-    tooltip: { trigger: 'axis' },
-    grid: { left: 40, right: 20, top: 30, bottom: 30 },
-    xAxis: { type: 'category', data: trend.map(i => i.name) },
-    yAxis: { type: 'value', minInterval: 1 },
-    series: [
-      {
-        name: '订单数',
-        type: 'line',
-        smooth: true,
-        data: trend.map(i => i.value),
-        areaStyle: { opacity: 0.15 }
-      }
-    ]
-  })
+  const GOLD = '#a6884a'
+  trendChart.setOption(
+    {
+      tooltip: {
+        trigger: 'axis',
+        valueFormatter: v => `${v} 单`
+      },
+      grid: { left: 48, right: 24, top: 30, bottom: 30 },
+      xAxis: {
+        type: 'category',
+        boundaryGap: false,
+        data: trend.map(i => i.name),
+        axisLine: { lineStyle: { color: '#E7E3D9' } },
+        axisTick: { show: false },
+        axisLabel: { color: '#8a8578' }
+      },
+      yAxis: {
+        type: 'value',
+        minInterval: 1,
+        axisLabel: { color: '#8a8578' },
+        splitLine: { lineStyle: { color: '#EFECE4' } }
+      },
+      series: [
+        {
+          name: '订单数',
+          type: 'line',
+          smooth: true,
+          symbol: 'circle',
+          symbolSize: 9,
+          data: trend.map(i => i.value),
+          lineStyle: { width: 3, color: GOLD },
+          itemStyle: { color: GOLD, borderColor: '#fff', borderWidth: 2 },
+          areaStyle: {
+            color: {
+              type: 'linear',
+              x: 0,
+              y: 0,
+              x2: 0,
+              y2: 1,
+              colorStops: [
+                { offset: 0, color: 'rgba(201,169,106,0.28)' },
+                { offset: 1, color: 'rgba(201,169,106,0.02)' }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    true
+  )
 }
 
 function renderBrand() {
-  if (!brandChart && brandRef.value) brandChart = echarts.init(brandRef.value)
+  brandChart = getChart(brandChart, brandRef.value)
   if (!brandChart) return
   const brand = data.byBrand || []
   brandChart.setOption({
     tooltip: { trigger: 'axis' },
     grid: { left: 40, right: 20, top: 30, bottom: 40 },
-    xAxis: { type: 'category', data: brand.map(i => i.name), axisLabel: { rotate: 30 } },
-    yAxis: { type: 'value', minInterval: 1 },
-    series: [{ name: '销量', type: 'bar', data: brand.map(i => i.value), barMaxWidth: 40 }]
+    xAxis: {
+      type: 'category',
+      data: brand.map(i => i.name),
+      axisLabel: { rotate: 30, color: CHART.axisLabel },
+      axisLine: { lineStyle: { color: CHART.axisLine } },
+      axisTick: { show: false }
+    },
+    yAxis: {
+      type: 'value',
+      minInterval: 1,
+      axisLabel: { color: CHART.axisLabel },
+      splitLine: { lineStyle: { color: CHART.splitLine } }
+    },
+    series: [
+      {
+        name: '销量',
+        type: 'bar',
+        data: brand.map(i => i.value),
+        barMaxWidth: 40,
+        itemStyle: { color: CHART.gold, borderRadius: [4, 4, 0, 0] }
+      }
+    ]
   })
 }
 
 function renderModel() {
-  if (!modelChart && modelRef.value) modelChart = echarts.init(modelRef.value)
+  modelChart = getChart(modelChart, modelRef.value)
   if (!modelChart) return
   const model = data.byModel || []
   modelChart.setOption({
     tooltip: { trigger: 'item', formatter: '{b}: {c} ({d}%)' },
+    color: CHART_PALETTE,
     series: [
       {
         type: 'pie',
         radius: ['40%', '65%'],
-        data: model.map(i => ({ name: i.name, value: i.value }))
+        data: model.map(i => ({ name: i.name, value: i.value })),
+        itemStyle: { borderColor: '#fff', borderWidth: 2 },
+        label: { color: CHART.axisLabel }
       }
     ]
   })
@@ -278,11 +349,19 @@ onMounted(() => {
   window.addEventListener('resize', onResize)
 })
 
+// keep-alive 回到本页只触发 onActivated：重拉数据 + 重绘，解决切页后图表偶发空白
+onActivated(() => {
+  if (canViewSales.value) loadData()
+})
+
 onBeforeUnmount(() => {
   window.removeEventListener('resize', onResize)
   trendChart?.dispose()
   brandChart?.dispose()
   modelChart?.dispose()
+  trendChart = null
+  brandChart = null
+  modelChart = null
 })
 </script>
 

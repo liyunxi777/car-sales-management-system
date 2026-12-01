@@ -4,7 +4,13 @@
     <div class="search-bar">
       <el-form :model="query" inline @submit.prevent>
         <el-form-item label="报表类型">
-          <el-select v-model="query.reportType" placeholder="全部" clearable style="width: 150px">
+          <el-select
+            v-model="query.reportType"
+            placeholder="全部"
+            clearable
+            style="width: 150px"
+            @change="search"
+          >
             <el-option
               v-for="item in reportTypeOptions"
               :key="item.value"
@@ -14,7 +20,13 @@
           </el-select>
         </el-form-item>
         <el-form-item label="状态">
-          <el-select v-model="query.status" placeholder="全部" clearable style="width: 120px">
+          <el-select
+            v-model="query.status"
+            placeholder="全部"
+            clearable
+            style="width: 120px"
+            @change="search"
+          >
             <el-option
               v-for="item in statusOptions"
               :key="item.value"

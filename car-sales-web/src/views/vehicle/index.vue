@@ -23,12 +23,24 @@
           </el-select>
         </el-form-item>
         <el-form-item label="车型">
-          <el-select v-model="query.modelId" placeholder="全部" clearable style="width: 150px">
+          <el-select
+            v-model="query.modelId"
+            placeholder="全部"
+            clearable
+            style="width: 150px"
+            @change="search"
+          >
             <el-option v-for="m in modelOptions" :key="m.id" :label="m.modelName" :value="m.id" />
           </el-select>
         </el-form-item>
         <el-form-item label="状态">
-          <el-select v-model="query.status" placeholder="全部" clearable style="width: 120px">
+          <el-select
+            v-model="query.status"
+            placeholder="全部"
+            clearable
+            style="width: 120px"
+            @change="search"
+          >
             <el-option
               v-for="item in statusOptions"
               :key="item.value"
@@ -45,6 +57,7 @@
             style="width: 160px"
             @keyup.enter="search"
             @clear="search"
+            @change="search"
           />
         </el-form-item>
         <el-form-item>
@@ -95,26 +108,28 @@
         <el-table-column label="入库日期" width="110">
           <template #default="{ row }">{{ formatDate(row.inboundDate) }}</template>
         </el-table-column>
-        <el-table-column label="操作" width="140" fixed="right">
+        <el-table-column label="操作" width="150" fixed="right">
           <template #default="{ row }">
-            <el-button link type="primary" @click="openView(row)">详情</el-button>
-            <el-button
-              v-permission="[ROLE.ADMIN, ROLE.STOCK]"
-              link
-              type="primary"
-              @click="openEdit(row)"
-            >
-              编辑
-            </el-button>
-            <el-button
-              v-permission="[ROLE.ADMIN]"
-              link
-              type="danger"
-              :disabled="row.status === 3"
-              @click="remove(row)"
-            >
-              删除
-            </el-button>
+            <div class="action-col">
+              <el-button link type="primary" @click="openView(row)">详情</el-button>
+              <el-button
+                v-permission="[ROLE.ADMIN, ROLE.STOCK]"
+                link
+                type="primary"
+                @click="openEdit(row)"
+              >
+                编辑
+              </el-button>
+              <el-button
+                v-permission="[ROLE.ADMIN]"
+                link
+                type="danger"
+                :disabled="row.status === 3"
+                @click="remove(row)"
+              >
+                删除
+              </el-button>
+            </div>
           </template>
         </el-table-column>
       </el-table>
@@ -357,6 +372,8 @@ async function loadBrands() {
 async function onBrandChange(brandId) {
   query.modelId = ''
   modelOptions.value = brandId ? (await getModelOptions(brandId))?.data || [] : []
+  // 变更即查询：切换品牌后自动刷新列表，无需再点查询按钮
+  return search()
 }
 
 async function loadStockSummary() {
@@ -496,5 +513,16 @@ onMounted(() => {
   margin-top: 4px;
   font-size: 12px;
   line-height: 1.5;
+}
+
+.action-col {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 8px;
+  align-items: center;
+
+  .el-button {
+    margin: 0;
+  }
 }
 </style>

@@ -4,7 +4,13 @@
     <div class="search-bar">
       <div class="search-field">
         <span class="search-field__label">任务状态</span>
-        <el-select v-model="query.status" placeholder="全部" clearable style="width: 150px">
+        <el-select
+          v-model="query.status"
+          placeholder="全部"
+          clearable
+          style="width: 150px"
+          @change="doSearch"
+        >
           <el-option
             v-for="item in statusOptions"
             :key="item.value"
@@ -22,6 +28,7 @@
             value-format="YYYY-MM-DD"
             placeholder="开始日期"
             style="width: 150px"
+            @change="doSearch"
           />
           <span class="date-range__sep">至</span>
           <el-date-picker
@@ -30,6 +37,7 @@
             value-format="YYYY-MM-DD"
             placeholder="结束日期"
             style="width: 150px"
+            @change="doSearch"
           />
         </div>
       </div>

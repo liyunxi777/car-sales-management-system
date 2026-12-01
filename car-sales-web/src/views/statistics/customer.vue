@@ -12,6 +12,7 @@
             start-placeholder="开始日期"
             end-placeholder="结束日期"
             style="width: 240px"
+            @change="loadData"
           />
         </el-form-item>
         <el-form-item>
@@ -77,10 +78,11 @@
  * 客户统计页（需求 5.10，FR-10.6 ~ FR-10.8）。
  * 权限：仅 ADMIN（路由 meta 控制，后端 @RequireRole 兜底）。
  */
-import { onBeforeUnmount, onMounted, reactive, ref } from 'vue'
+import { nextTick, onActivated, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { Search } from '@element-plus/icons-vue'
 import * as echarts from 'echarts'
 import { getCustomerStatistics } from '@/api/statistics'
+import { CHART, CHART_PALETTE } from '@/utils/chartTheme'
 
 const dateRange = ref([])
 const data = reactive({})
@@ -104,18 +106,33 @@ async function loadData() {
   Object.keys(data).forEach(k => delete data[k])
   Object.assign(data, res?.data || {})
   renderCharts()
+  // 渲染后按当前容器尺寸重算：防异步回来时容器 0 宽高（keep-alive 切页竞态）
+  nextTick(onResize)
+}
+
+/**
+ * 取容器上的 ECharts 实例；没有则新建。
+ * 用 getInstanceByDom 兜底：keep-alive 切页后 DOM 重挂 / 实例已 dispose 时，
+ * 避免拿旧实例往脱离文档的画布上 setOption 导致空白。
+ */
+function getChart(chartVar, el) {
+  if (!el) return chartVar
+  return echarts.getInstanceByDom(el) || echarts.init(el)
 }
 
 function renderPie(refEl, chartVar, list) {
-  if (!chartVar && refEl.value) chartVar = echarts.init(refEl.value)
+  chartVar = getChart(chartVar, refEl.value)
   if (!chartVar) return chartVar
   chartVar.setOption({
     tooltip: { trigger: 'item', formatter: '{b}: {c} ({d}%)' },
+    color: CHART_PALETTE,
     series: [
       {
         type: 'pie',
         radius: ['40%', '65%'],
-        data: (list || []).map(i => ({ name: i.name, value: i.value }))
+        data: (list || []).map(i => ({ name: i.name, value: i.value })),
+        itemStyle: { borderColor: '#fff', borderWidth: 2 },
+        label: { color: CHART.axisLabel }
       }
     ]
   })
@@ -139,11 +156,19 @@ onMounted(() => {
   window.addEventListener('resize', onResize)
 })
 
+// keep-alive 回到本页只触发 onActivated：重拉数据 + 重绘，解决切页后图表偶发空白
+onActivated(() => {
+  loadData()
+})
+
 onBeforeUnmount(() => {
   window.removeEventListener('resize', onResize)
   intentChart?.dispose()
   sourceChart?.dispose()
   satisChart?.dispose()
+  intentChart = null
+  sourceChart = null
+  satisChart = null
 })
 </script>
 

@@ -4,7 +4,13 @@
     <div class="search-bar">
       <el-form :model="query" inline @submit.prevent>
         <el-form-item label="事件类型">
-          <el-select v-model="query.eventType" placeholder="全部" clearable style="width: 160px">
+          <el-select
+            v-model="query.eventType"
+            placeholder="全部"
+            clearable
+            style="width: 160px"
+            @change="search"
+          >
             <el-option
               v-for="item in eventOptions"
               :key="item.value"
@@ -14,7 +20,13 @@
           </el-select>
         </el-form-item>
         <el-form-item label="状态">
-          <el-select v-model="query.isRead" placeholder="全部" clearable style="width: 110px">
+          <el-select
+            v-model="query.isRead"
+            placeholder="全部"
+            clearable
+            style="width: 110px"
+            @change="search"
+          >
             <el-option label="未读" :value="0" />
             <el-option label="已读" :value="1" />
           </el-select>

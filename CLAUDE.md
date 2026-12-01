@@ -113,6 +113,7 @@ end/
 - ✅ 三期数据统计：`StatisticsController` + `StatisticsService`（销售/库存/客户三维统计，11 个聚合 SQL 直接基于业务表实时聚合，不建冗余统计表），落地 FR-10.1~FR-10.8；销售月度趋势/品牌/车型/销售顾问维度 + 库存卡片明细 + 客户意向/来源/满意度分布。契约见 `docs/api/10-数据统计-接口契约.md`。前端 `views/statistics/`（sales/stock/customer 三页 ECharts 折线/柱状/饼图 + 卡片）+ `api/statistics.js`。
 - ✅ 三期站内消息 + WebSocket 实时推送：`MessageController` + `MessageService`（分页/未读数/单条已读/全部已读）+ 原生 WebSocket（`/ws/messages`，JWT 握手鉴权 + 按员工ID分组会话 + 心跳 ping/pong + 消息先落库后推送 + 事务提交后触发 + 推送失败隔离），落地 FR-11.1~FR-11.7；埋点覆盖订单提交/审核/收款/取消/交车、回访任务生成、库存预警。契约见 `docs/api/11-站内消息-接口契约.md`。前端 `views/messages/index.vue`（消息中心）+ `websocket/` 客户端封装。
 - ✅ 三期异步导出：`ExportTaskController` + `ExportTaskService` + `ExportExecutor`（`@Async("exportTaskExecutor")` + FastExcel 写 xlsx，任务状态机 处理中1→成功2/失败3，并发上限 3，报表级权限校验），落地 FR-10.9~FR-10.10；导出内容复用统计聚合保证「导出内容与筛选一致」。契约见 `docs/api/12-异步导出-接口契约.md`。前端 `views/export/tasks.vue`（记录列表 + 新建导出弹窗 + 下载）+ `api/exportTask.js`。
+- ✅ 订单状态机 / 金额 / 数据归属权限单测：`SalesOrderServiceImplTest` 36 项（2026-12-01），覆盖状态机全部合法流转与非法跳级拦截（提交/审核通过/驳回/撤回/收款确认/取消/交车/编辑/删除）、防一车多卖（占车失败整单失败且状态不变）、收款确认数据联动（车辆已售 + 客户已成交）、交车生成回访任务、金额缺省补 0 与成交价不被篡改、订单号流水递增、SALES 本人/FINANCE 只读/越权 2002 等数据归属规则。全量 `mvn test` 101 项全绿（认证 16 + 品牌车型 24 + 员工 23 + 订单 36 + 骨架 2）。
 
 **遗留待修 / 待确认**
 
@@ -141,6 +142,8 @@ end/
 - ✅ 前端补 `formatDate` 工具（兼容后端日期以数组序列化的既有现象），车辆/预警页日期正常展示；
 - ✅ `VIN_DUPLICATED` 错误信息修复（`BizException` 传 `ResultCode` + msg 覆盖了默认前缀，改显式拼装完整提示）。
 - ✅ 修复异步导出 `@Async` + 事务竞态（任务永远停在「处理中」）：`ExportTaskServiceImpl.submit` 原在事务内直接调 `@Async` 方法，异步线程于事务提交前 `selectById` 查不到刚插入的任务即 `return`，导致任务卡死；改为 `TransactionSynchronization.afterCommit` 回调在事务提交后再触发异步执行，端到端验证任务正常转「成功」并产出 xlsx。
+- ✅ 修复 `BrandModelServiceImplTest` 3 项历史失败（2026-12-01）：2 处 `verify(deleteById(id))` 与 MyBatis-Plus `removeById` 实际走 `deleteById(entity)` 重载不符（改按实体匹配）；1 处 `never().countByModelId` 断言与实现不符（`updateProfile` 末尾 `getDetail` 会查引用数，改为 stub 被引用场景验证「brandId 未变静默通过」的真实语义）。
+- ✅ 全站筛选「变更即查询」（2026-12-01）：15 个带查询区的页面/面板（车辆、库存预警、订单、合同、客户、跟进记录、回访任务/记录、消息、导出、客户统计、首页销售面板、员工、品牌/车型）共 44 处筛选控件统一 `@change` 自动触发查询，文本框回车/失焦/清空即查，查询按钮保留作手动兜底。
 
 **未开始**
 
@@ -148,9 +151,11 @@ end/
 - ✅ ~~二期~~：**二期已全部完成**（客户/跟进 + 销售订单/合同核心链路）
 - ✅ ~~三期~~：**三期已全部完成**（售后回访 + 统计面板 + 导出 + WebSocket 实时消息）
 - ✅ 前端业务页面：回访/统计/消息中心/导出记录已全部切换为真实页面（一~三期全部页面落地）
-- ⬜ 测试验收：订单状态机 / 金额 / 数据归属权限的单测尚无覆盖（认证 16 项 + 员工 23 项 + 品牌车型若干项已绿）；需求第 12 章验收项尚未完整走通
+- ✅ ~~单测~~：**订单状态机 / 金额 / 数据归属权限单测已补齐**（`SalesOrderServiceImplTest` 36 项 + 既有 65 项，全量 101 项全绿）
+- ⬜ 需求第 9 章验收项走通：12 条验收标准需逐条走查（多数核心链路已在三期联调中冒烟跑通，需按验收口径正式过一遍并留痕）
+- ⬜ 遗留收尾：`/health`、`/ready` 标准端点；`HealthController` 及自检接口删除；端口 8080/18080 统一（需确认以哪个为准）；`FOLLOW_UP_DUE` 定时任务；密码复杂度规则待需求明确
 
-**下一步顺序**：一、二、三期已全部完成。下一步进入**测试验收阶段**：订单状态机 / 金额 / 数据归属权限单测补齐，需求第 12 章验收项走通；并收尾遗留待修项（`/health` 等标准端点、`HealthController` 及自检接口清理、端口 8080/18080 统一、FOLLOW_UP_DUE 定时任务等）。
+**下一步顺序**：一~三期开发与核心单测均已完成。下一步进入**测试验收收尾**：① 需求第 9 章 12 条验收项逐条走通并留痕；② 遗留待修项收尾（/health 端点、HealthController 清理、端口统一、FOLLOW_UP_DUE 定时任务）。
 
 ---
 

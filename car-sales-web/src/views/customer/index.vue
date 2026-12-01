@@ -11,10 +11,17 @@
             style="width: 160px"
             @keyup.enter="search"
             @clear="search"
+            @change="search"
           />
         </el-form-item>
         <el-form-item label="意向等级">
-          <el-select v-model="query.intentLevel" placeholder="全部" clearable style="width: 120px">
+          <el-select
+            v-model="query.intentLevel"
+            placeholder="全部"
+            clearable
+            style="width: 120px"
+            @change="search"
+          >
             <el-option
               v-for="item in levelOptions"
               :key="item.value"
@@ -24,7 +31,13 @@
           </el-select>
         </el-form-item>
         <el-form-item label="状态">
-          <el-select v-model="query.status" placeholder="全部" clearable style="width: 120px">
+          <el-select
+            v-model="query.status"
+            placeholder="全部"
+            clearable
+            style="width: 120px"
+            @change="search"
+          >
             <el-option
               v-for="item in statusOptions"
               :key="item.value"
@@ -34,7 +47,13 @@
           </el-select>
         </el-form-item>
         <el-form-item label="来源">
-          <el-select v-model="query.source" placeholder="全部" clearable style="width: 130px">
+          <el-select
+            v-model="query.source"
+            placeholder="全部"
+            clearable
+            style="width: 130px"
+            @change="search"
+          >
             <el-option
               v-for="item in sourceOptions"
               :key="item.value"
@@ -44,7 +63,13 @@
           </el-select>
         </el-form-item>
         <el-form-item v-if="isAdmin" label="归属销售">
-          <el-select v-model="query.salesId" placeholder="全部" clearable style="width: 130px">
+          <el-select
+            v-model="query.salesId"
+            placeholder="全部"
+            clearable
+            style="width: 130px"
+            @change="search"
+          >
             <el-option v-for="s in salesOptions" :key="s.id" :label="s.name" :value="s.id" />
           </el-select>
         </el-form-item>
@@ -212,11 +237,17 @@
         </el-form-item>
         <el-form-item label="下次跟进" prop="nextFollowTime">
           <el-date-picker
-            v-model="form.nextFollowTime"
-            type="datetime"
-            value-format="YYYY-MM-DD HH:mm:ss"
-            placeholder="选填"
-            style="width: 100%"
+            v-model="nextDate"
+            type="date"
+            value-format="YYYY-MM-DD"
+            placeholder="选择日期"
+            style="width: 150px"
+          />
+          <el-time-picker
+            v-model="nextTime"
+            value-format="HH:mm:ss"
+            placeholder="时分秒"
+            style="width: 130px; margin-left: 8px"
           />
         </el-form-item>
         <el-form-item label="备注" prop="remark">
@@ -312,11 +343,17 @@
             </el-form-item>
             <el-form-item label="下次跟进" prop="nextFollowTime">
               <el-date-picker
-                v-model="followForm.nextFollowTime"
-                type="datetime"
-                value-format="YYYY-MM-DD HH:mm:ss"
-                placeholder="选填"
-                style="width: 100%"
+                v-model="followNextDate"
+                type="date"
+                value-format="YYYY-MM-DD"
+                placeholder="选择日期"
+                style="width: 150px"
+              />
+              <el-time-picker
+                v-model="followNextTime"
+                value-format="HH:mm:ss"
+                placeholder="时分秒"
+                style="width: 130px; margin-left: 8px"
               />
             </el-form-item>
             <el-form-item>
@@ -386,7 +423,7 @@
  * 客户管理页（需求 5.3，FR-3.x）。
  * 权限：查询四角色；新增/编辑/删除 ADMIN、SALES（本人）；转移仅 ADMIN；跟进查询/新增同上（后端双重校验）。
  */
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { Plus, Refresh, Search } from '@element-plus/icons-vue'
 import {
   pageCustomers,
@@ -484,6 +521,35 @@ const followRules = {
   content: [rules.required('请输入跟进内容')]
 }
 
+/**
+ * 下次跟进时间拆成「日期 + 时分秒」两个下拉控件（el-date-picker / el-time-picker），
+ * 选择结果自动拼回 nextFollowTime（YYYY-MM-DD HH:mm:ss），提交逻辑不变。
+ */
+function useSplitDateTime(source, key) {
+  const date = ref('')
+  const time = ref('')
+  watch([date, time], ([d, t]) => {
+    source[key] = d ? `${d} ${t || '00:00:00'}` : ''
+  })
+  const sync = () => {
+    const v = source[key] || ''
+    date.value = v ? v.slice(0, 10) : ''
+    time.value = v ? v.slice(11, 19) || '00:00:00' : ''
+  }
+  return { date, time, sync }
+}
+
+const {
+  date: nextDate,
+  time: nextTime,
+  sync: syncNextSplit
+} = useSplitDateTime(form, 'nextFollowTime')
+const {
+  date: followNextDate,
+  time: followNextTime,
+  sync: syncFollowSplit
+} = useSplitDateTime(followForm, 'nextFollowTime')
+
 // 转移归属
 const assignVisible = ref(false)
 const assignSubmitting = ref(false)
@@ -518,6 +584,7 @@ function openCreate() {
   editingId.value = null
   Object.assign(form, deepClone(emptyForm))
   formModelOptions.value = []
+  syncNextSplit()
   formVisible.value = true
 }
 
@@ -544,6 +611,7 @@ async function fillForm(row) {
   formModelOptions.value = row.intentBrandId
     ? (await getModelOptions(row.intentBrandId))?.data || []
     : []
+  syncNextSplit()
 }
 
 function resetForm() {
@@ -551,6 +619,7 @@ function resetForm() {
   Object.assign(form, deepClone(emptyForm))
   editingId.value = null
   formModelOptions.value = []
+  syncNextSplit()
 }
 
 async function submitForm() {
@@ -611,6 +680,7 @@ function toggleFollowForm() {
   followFormVisible.value = !followFormVisible.value
   if (followFormVisible.value) {
     Object.assign(followForm, { followWay: '', content: '', nextFollowTime: '' })
+    syncFollowSplit()
   }
 }
 

@@ -11,6 +11,7 @@
             style="width: 200px"
             @keyup.enter="search"
             @clear="search"
+            @change="search"
           />
         </el-form-item>
         <el-form-item label="角色">

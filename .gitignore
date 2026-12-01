@@ -31,3 +31,6 @@ pnpm-debug.log*
 .workbuddy/
 _docxwork/
 yangwang-crm/
+
+# Runtime upload/export output (server-generated files)
+car-sales-server/upload/

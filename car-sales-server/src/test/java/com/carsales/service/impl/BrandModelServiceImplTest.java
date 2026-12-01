@@ -186,10 +186,11 @@ class BrandModelServiceImplTest {
     void deleteBrandSucceedsWhenNoModels() {
         when(brandMapper.selectById(BRAND_ID)).thenReturn(brand(BRAND_ID, "丰田", EnableStatus.ENABLED));
         when(vehicleModelMapper.selectCount(any())).thenReturn(0L);
-        when(brandMapper.deleteById(anyLong())).thenReturn(1);
+        // MP removeById(id) 内部走 deleteById(entity) 重载（逻辑删除填充），按实体匹配
+        when(brandMapper.deleteById(any(Brand.class))).thenReturn(1);
 
         Assertions.assertDoesNotThrow(() -> brandService.delete(BRAND_ID));
-        verify(brandMapper, times(1)).deleteById(BRAND_ID);
+        verify(brandMapper, times(1)).deleteById(any(Brand.class));
     }
 
     @Test
@@ -298,6 +299,8 @@ class BrandModelServiceImplTest {
     @DisplayName("改车型品牌：被引用但 brandId 未变时静默通过（前端整表回传原值不应报错）")
     void updateModelAllowsSameBrandWhenReferenced() {
         when(vehicleModelMapper.selectById(MODEL_ID)).thenReturn(model(MODEL_ID, BRAND_ID, "凯美瑞"));
+        // 模拟该车型已被车辆引用：只要 brandId 未变，即便被引用也必须放行（不报 3015）
+        when(vehicleReferenceService.countByModelId(MODEL_ID)).thenReturn(2L);
         when(vehicleModelMapper.selectCount(any())).thenReturn(0L);
         when(vehicleModelMapper.updateById(any(VehicleModel.class))).thenReturn(1);
         stubModelDetail(modelVO());
@@ -307,8 +310,8 @@ class BrandModelServiceImplTest {
 
         Assertions.assertDoesNotThrow(() -> modelService.updateProfile(MODEL_ID, form),
                 "回传原 brandId 是前端整表提交的常态，不应误报 3015");
-        // 未改品牌就不需要查引用数
-        verify(vehicleReferenceService, never()).countByModelId(MODEL_ID);
+        // 品牌未变则正常保存（锁定校验不应拒绝）
+        verify(vehicleModelMapper, times(1)).updateById(any(VehicleModel.class));
     }
 
     @Test
@@ -367,10 +370,11 @@ class BrandModelServiceImplTest {
     void deleteModelSucceedsWhenNotReferenced() {
         when(vehicleModelMapper.selectById(MODEL_ID)).thenReturn(model(MODEL_ID, BRAND_ID, "凯美瑞"));
         when(vehicleReferenceService.countByModelId(MODEL_ID)).thenReturn(0L);
-        when(vehicleModelMapper.deleteById(anyLong())).thenReturn(1);
+        // MP removeById(id) 内部走 deleteById(entity) 重载（逻辑删除填充），按实体匹配
+        when(vehicleModelMapper.deleteById(any(VehicleModel.class))).thenReturn(1);
 
         Assertions.assertDoesNotThrow(() -> modelService.delete(MODEL_ID));
-        verify(vehicleModelMapper, times(1)).deleteById(MODEL_ID);
+        verify(vehicleModelMapper, times(1)).deleteById(any(VehicleModel.class));
     }
 
     // ------------------------------------------------------------------

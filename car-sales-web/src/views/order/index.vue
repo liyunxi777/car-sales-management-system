@@ -9,8 +9,15 @@
         class="search-input"
         @keyup.enter="doSearch"
         @clear="doSearch"
+        @change="doSearch"
       />
-      <el-select v-model="query.status" placeholder="订单状态" clearable class="search-select">
+      <el-select
+        v-model="query.status"
+        placeholder="订单状态"
+        clearable
+        class="search-select"
+        @change="doSearch"
+      >
         <el-option
           v-for="opt in statusOptions"
           :key="opt.value"
@@ -25,6 +32,7 @@
           value-format="YYYY-MM-DD"
           placeholder="开始日期"
           style="width: 150px"
+          @change="doSearch"
         />
         <span class="date-range__sep">至</span>
         <el-date-picker
@@ -33,6 +41,7 @@
           value-format="YYYY-MM-DD"
           placeholder="结束日期"
           style="width: 150px"
+          @change="doSearch"
         />
       </div>
       <el-button type="primary" @click="doSearch">查询</el-button>
@@ -68,6 +77,9 @@
       <el-table-column label="操作" width="220" fixed="right">
         <template #default="{ row }">
           <el-button link type="primary" @click="openDetail(row)">详情</el-button>
+          <el-button v-if="canPayment(row)" link type="success" @click="doPayment(row)"
+            >确认收款</el-button
+          >
           <el-button v-if="canEdit(row)" link type="primary" @click="openEdit(row)">编辑</el-button>
           <el-button v-if="canSubmit(row)" link type="success" @click="doSubmit(row)"
             >提交</el-button
@@ -339,6 +351,10 @@ function canSubmit(row) {
 function canDelete(row) {
   return (row.status === ST.DRAFT || row.status === ST.REJECTED) && isSales.value && isOwner(row)
 }
+/** 财务对「已审核」订单可在列表直接确认收款（FR-5.6） */
+function canPayment(row) {
+  return row.status === ST.AUDITED && isFinance.value
+}
 
 // ---------------- 详情与状态操作 ----------------
 const detailVisible = ref(false)
@@ -365,7 +381,7 @@ const detailActions = computed(() => {
   if (d.status === ST.PENDING && isAdmin.value) {
     acts.push({ key: 'audit', label: '审核', type: 'primary', handler: () => openAudit(d) })
   }
-  if (d.status === ST.AUDITED && isFinance.value) {
+  if (canPayment(d)) {
     acts.push({ key: 'payment', label: '收款确认', type: 'success', handler: () => doPayment(d) })
   }
   const cancelable =
