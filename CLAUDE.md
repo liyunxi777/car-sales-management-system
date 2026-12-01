@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-本文件为 Claude Code 在本仓库工作时的指导文档。开发任何功能前先阅读本文件与 `docs/汽车销售管理系统-需求文档.md`。
+本文件为 Claude Code 在本仓库工作时的指导文档。**进行任何修改（代码 / 文档 / 配置 / SQL）前，都必须先阅读本文件与 `docs/汽车销售管理系统-需求文档.md`。**
 
 ---
 
@@ -21,7 +21,7 @@
 | 认证鉴权 | JWT（jjwt 0.11.5）+ 自定义拦截器 + `@RequireRole`；BCrypt 用 `spring-security-crypto` | 不引入 Spring Security 过滤链/自动配置，保持轻量 |
 | 接口风格 | RESTful API + 订单状态命令 | CRUD 用资源 + HTTP 方法；状态流转用 `POST /api/sales-orders/{id}/{action}` |
 | 参数校验 | spring-boot-starter-validation（JSR-303） | DTO 上注解校验 |
-| 报表导出 | EasyExcel（阿里） | 导出 .xlsx |
+| 报表导出 | FastExcel（`cn.idev.excel:fastexcel`，EasyExcel 官方继任者） | 导出 .xlsx；`com.alibaba:easyexcel` 全版本已在阿里云/中央仓库不可下载（404），改用同团队维护的 FastExcel，API 兼容（包名 `com.alibaba.excel` → `cn.idev.excel`） |
 | 图片上传 | 本地磁盘存储 + 静态资源映射 | 路径配置化，预留 OSS 扩展 |
 | 实时消息 | Spring WebSocket（`spring-boot-starter-websocket`，原生 `WebSocketHandler`） | 站内消息实时推送；JWT 握手鉴权；消息落库 + 离线补偿；不引入 STOMP/SockJS，保持轻量 |
 | 前端 | Vue3 + Element Plus + Vite + Axios + Pinia + ECharts | 前后端分离的 SPA，前端通过 `/api` 调用后端；WebSocket 用于实时消息接收 |
@@ -93,21 +93,30 @@ end/
 
 ### 1.5 当前进度
 
-> 状态基准：2026-11-26 代码审查核对。✅ 仅表示「该层产物存在且可运行」，**不代表业务功能已实现**；已知缺口单列，避免勾选掩盖问题。
+> 状态基准：2026-11-30（一期模块已实现并完成端到端联调）。✅ 表示「该层已实现并联调跑通」；遗留缺口单列，避免勾选掩盖问题。
 
 **已完成（产物层面）**
 
 - ✅ 需求文档 v1.4 定稿：FR-1.x～FR-11.x、Q1–Q14 决策、6.4.1/6.5 全量编码字典、第 12 章里程碑。
-- ✅ 数据库设计：`sql/schema.sql`（16 张业务表）+ `sql/dict.sql`（25 个字典头 / 102 条字典项）+ `sql/init.sql`（基础数据），MySQL 8.0 实测通过。
+- ✅ 数据库设计：`sql/schema.sql`（16 张业务表）+ `sql/dict.sql`（26 个字典头 / 106 条字典项）+ `sql/init.sql`（基础数据），MySQL 8.0 实测通过。
 - ✅ 后端工程骨架：`car-sales-server`（Spring Boot 2.7.18 / JDK 17），统一返回/异常、枚举、JWT 工具、登录与角色拦截器、MyBatis-Plus 分页与自动填充、全局 `/api` 前缀；日志显示启动成功（18080），骨架测试 2/2 通过。
 - ✅ 一期认证登录：`AuthController` + `AuthService`（登录/当前用户/改密/续签/退出），落地 FR-1.1~FR-1.5；含连续失败锁定（5 次锁 10 分钟）、强制改密拦截、改密递增 `token_version`。单测 `AuthServiceImplTest` 16 项覆盖成功/账号不存在/密码错误/达阈值锁定/锁定拒绝/停用拒绝/改密三分支/续签/当前用户，全绿。契约见 `docs/api/01-认证登录-接口契约.md`。
 - ✅ 编码字典接口：`DictController` + `DictService`（`GET /api/dicts/{dictCode}`，需登录），前端 `useDict`/dict store 已对接。契约见 `docs/api/02-编码字典-接口契约.md`。
 - ✅ 一期员工管理：`EmployeeController` + `EmployeeService`（分页/详情/新增/改资料/改状态角色/重置密码），落地 FR-9.1~FR-9.3，仅 ADMIN。**无删除接口**（FR-9.2 离职置停用）。单测 `EmployeeServiceImplTest` 23 项，重点覆盖管理员保护（1011/1012）与服务端强制字段。契约见 `docs/api/03-员工管理-接口契约.md`。前端 `views/system/employee/` 列表页已落地（搜索区 + 工具栏 + 表格 + 分页 + 新增/编辑/调岗/重置密码弹窗），路由已从占位组件切换为真实页面。
 - ✅ 前端工程骨架：`car-sales-web`（Vue 3.5 + Element Plus 2.14 + Vite 7 + Pinia 3 + vue-router 4 + Axios + ECharts 6 + decimal.js），`npm run lint` 0 error / 0 warning、`npm run build` 通过。已落地：登录页、主布局（侧边菜单按角色过滤 + 面包屑 + 消息铃铛 + 用户下拉）、路由与权限守卫、Axios 拦截器（2.7 错误处理约定 + token 滑动续签单飞）、字典/消息/用户 Pinia store、WebSocket 客户端（心跳 + 指数退避重连 + 去重 + 401 关闭）、`useDict`/`usePagination`/`useLogout` 组合式函数、校验规则与金额工具、员工管理页。
+- ✅ 一期品牌车型管理：`BrandController` + `VehicleModelController` + Service（品牌/车型分页、选项、详情、新增、编辑、启停用），落地 FR-9.4~FR-9.7；品牌下有车型禁删、车型被车辆引用时锁品牌、金额区间与预警阈值倒挂拦截。单测 `BrandModelServiceImplTest` 覆盖。契约见 `docs/api/04-品牌车型分类-接口契约.md`。前端 `views/system/basic/`（品牌/车型双 Tab）+ `api/brandModel.js`，路由已切真实页面。
+- ✅ 一期车辆档案与库存：`VehicleController` + `StockAlertController` + Service（车辆分页/详情/新增入库/编辑/删除/库存汇总 + 预警分页/标记处理），落地 FR-4.1~FR-4.5、FR-5.9；录入即入库（状态固定「在库」）、VIN 大写归一查重（3004）、VIN 不可改（3011）、已售不可删（4012）、入库写库存日志、按车型阈值 upsert 预警（默认 2/20 兜底）、预警防重复处理（4016）。契约见 `docs/api/05-车辆档案与库存-接口契约.md`。前端 `views/vehicle/`（车辆列表 + 库存汇总 + 入库/编辑/删除/详情 + 库存预警页）+ `api/vehicle.js`，4 个路由已切真实页面。
+- ✅ 前端首页与个人中心：`views/dashboard/index.vue`（欢迎语 + 角色/账号 + 快捷入口 + 进度说明）、`views/profile/index.vue`（修改密码表单，≥8 位、两次一致，成功后清登录态跳登录页，支持 `forcePwd=1`），`/dashboard`、`/profile` 已切真实页面。
+- ✅ 二期客户管理 + 跟进记录：`CustomerController` + `CustomerServiceImpl`（客户分页/详情/新增/编辑/删除/转移归属 + 跟进记录查询/新增），落地 FR-3.1~FR-3.8；SALES 数据归属强制本人、同销售名下手机号唯一（3006）、已关联订单禁删（4013）、新增跟进回写客户 `next_follow_time`。契约见 `docs/api/06-客户管理-接口契约.md`。前端 `views/customer/index.vue`（列表 + 新增/编辑 + 详情抽屉含跟进时间线 + 转移归属）+ `api/customer.js`，`/customer/list` 已切真实页面。
+- ✅ 二期销售订单 + 合同：`SalesOrderController` + `ContractController` + Service（订单 CRUD + 6 个状态命令 + 合同 CRUD），落地 FR-5.1~FR-5.9、FR-6.1~FR-6.5；订单状态机（CLAUDE.md 3.1）、防一车多卖原子占车（3.2）、收款确认原子联动（车辆已售 + 客户已成交，3.3）、订单号 `DD+日期+流水` / 合同号生成、流转日志、已登记合同禁取消（4008）。契约见 `docs/api/07-销售订单-接口契约.md`、`docs/api/08-合同管理-接口契约.md`。前端 `views/order/index.vue`（列表 + 详情抽屉含流转日志时间线 + 状态命令按钮）+ `views/contract/index.vue` + `api/order.js`/`api/contract.js`，5 个路由已切真实页面。
+- ✅ 三期售后回访：`RevisitController` + `RevisitService`（回访任务分页/详情/登记回访/关闭任务 + 回访记录分页/按任务查询），落地 FR-8.1~FR-8.5；交车登记同事务幂等生成回访任务（计划回访日期 = 交车日 + 7 天，`uk_revisit_order` 唯一约束防重）；乐观锁 `@Version` 防并发关闭；`VisitTaskStatus`（待回访1→已回访待关闭2→已关闭3）状态机。契约见 `docs/api/09-售后回访-接口契约.md`。前端 `views/revisit/task.vue`（任务列表 + 详情抽屉登记回访/关闭）+ `views/revisit/record.vue`（记录列表）+ `api/revisit.js`。
+- ✅ 三期数据统计：`StatisticsController` + `StatisticsService`（销售/库存/客户三维统计，11 个聚合 SQL 直接基于业务表实时聚合，不建冗余统计表），落地 FR-10.1~FR-10.8；销售月度趋势/品牌/车型/销售顾问维度 + 库存卡片明细 + 客户意向/来源/满意度分布。契约见 `docs/api/10-数据统计-接口契约.md`。前端 `views/statistics/`（sales/stock/customer 三页 ECharts 折线/柱状/饼图 + 卡片）+ `api/statistics.js`。
+- ✅ 三期站内消息 + WebSocket 实时推送：`MessageController` + `MessageService`（分页/未读数/单条已读/全部已读）+ 原生 WebSocket（`/ws/messages`，JWT 握手鉴权 + 按员工ID分组会话 + 心跳 ping/pong + 消息先落库后推送 + 事务提交后触发 + 推送失败隔离），落地 FR-11.1~FR-11.7；埋点覆盖订单提交/审核/收款/取消/交车、回访任务生成、库存预警。契约见 `docs/api/11-站内消息-接口契约.md`。前端 `views/messages/index.vue`（消息中心）+ `websocket/` 客户端封装。
+- ✅ 三期异步导出：`ExportTaskController` + `ExportTaskService` + `ExportExecutor`（`@Async("exportTaskExecutor")` + FastExcel 写 xlsx，任务状态机 处理中1→成功2/失败3，并发上限 3，报表级权限校验），落地 FR-10.9~FR-10.10；导出内容复用统计聚合保证「导出内容与筛选一致」。契约见 `docs/api/12-异步导出-接口契约.md`。前端 `views/export/tasks.vue`（记录列表 + 新建导出弹窗 + 下载）+ `api/exportTask.js`。
 
-**已完成但存在缺口（一期开工前需修）**
+**遗留待修 / 待确认**
 
-- ⚠️ `pom.xml` 缺 `spring-boot-starter-websocket` 与 EasyExcel 依赖（Q14 / FR-10.9 要求）。**已核实本机仓库无法补齐**：`spring-websocket` 只有 7.0.8、`spring-boot-starter-websocket` 只有 4.1.0（对应 Spring Framework 7 / Boot 4.x，与本项目 Boot 2.7.18 不兼容），EasyExcel 完全缺失。三期 WebSocket 与导出功能开工前必须先联网补齐对应版本；
+- ✅ 依赖已联网补齐（2026-12-01）：`spring-boot-starter-websocket 2.7.18`（parent 管理，与 Boot 2.7.18 匹配）+ `cn.idev.excel:fastexcel 1.3.0`（EasyExcel 官方继任，因 `com.alibaba:easyexcel` 全版本在阿里云/中央仓库均 404 无法下载）。`mvn compile` 全量源文件 BUILD SUCCESS（三期新增回访/统计/消息/导出模块后共 197 个 Java 源文件）；
 - ⚠️ 枚举实现为自定义 `IntegerCodeEnum`，与 6.4.1 规定的 `IEnum<Integer>` 口径不一致（`IntegerCodeEnum` 的 Javadoc 已记录原因：MP 的 IEnum 配合带方法体的枚举常量会编译失败），需确认是否接受该偏离；
 - ⚠️ 无 `/health`、`/ready` 标准端点、安全头、限流与优雅停机；
 - ⚠️ `HealthController` 仍存在（标注一期后删除）；其中 `/api/system/admin-check`、`/api/system/param-check` 为联调自检接口，一期验收前须整体删除；
@@ -115,8 +124,8 @@ end/
 - ⚠️ **审计字段类型不一致**：全库 18 张表的 `create_by`/`update_by` 为 `VARCHAR(64)`（`init.sql` 写入 `'system'`），而 `BaseEntity` 原声明为 `Long`——读取 admin 等行时会反序列化失败（登录链路硬阻塞）。本轮已将 `BaseEntity` 与 `MetaObjectHandler` 统一为 `String`，但 `sql/schema.sql` 与实体口径需再复核一次；
 - ⚠️ 密码复杂度规则需求文档未定义，前端 `utils/validate.js` 与后端 `ChangePasswordForm` 均只做长度兜底（≥8 位），后端明确后需同步收紧；
 - ⚠️ `POST /api/employees/{id}/reset-password` 不是显式 FR（依据 `AppProperties` 既有注释「重置密码时使用」推导），已纳入并在契约 §五 标注为待确认，如超出一期范围可直接删除；
-- ⚠️ 前端多数业务页面仍指向占位组件 `views/common/NotImplemented.vue`（仅员工管理页已落地）；消息中心接口（`/api/messages*`）与导出任务接口（`/api/export-tasks*`）前端已封装但后端未实现；
-- ⚠️ 未做端到端联调：后端 41 项单测全绿、前端 lint/build 通过，但未在真实 MySQL 上跑通「登录 → 拉字典 → 员工 CRUD → 续签 → 改密 → 退出」（需本机数据库凭据，命令行传密码会被安全策略拦截）。
+- ✅ 三期端到端联调已在本机真实 MySQL 上冒烟跑通（回访任务/记录、销售/库存/客户统计、消息未读数、导出任务分页均返回 code 0 结构正确）；异步导出端到端跑通（提交 → 异步生成 xlsx → 状态转「成功」→ 下载，返回合法 xlsx）；WebSocket 握手 101 成功（JWT 握手鉴权通过）。前端占位组件已全部切换为真实页面。
+- ⚠️ FOLLOW_UP_DUE「跟进到期提醒」需定时任务扫描 `next_follow_time` 生成提醒消息，本期未实现定时调度（仅消息推送框架就绪），待后续引入定时任务后补。
 
 **已修复（本轮）**
 
@@ -127,16 +136,21 @@ end/
 - ✅ `AppProperties` 补 `@PostConstruct` 启动期集中校验（JWT 密钥长度、有效期、登录安全参数、库存阈值不倒挂、CORS 来源非空），并补 `app.stock.default-alert-min/max` 配置项（FR-4.3 / FR-9.7 的「车型未配置阈值时兜底」此前无配置可读）；
 - ✅ 新增 `PageQuery` 分页入参基类（`pageSize` 上限 200 与 `MybatisPlusConfig` 的 `MAX_PAGE_SIZE` 对齐）；新增 `EmployeeConverter` 统一 Entity→VO 转换，避免认证与员工管理两处转换逻辑漂移；
 - ✅ 清理前端路由 22 处无人消费的 `external: true` 标记（与 `component: NotImplemented` 语义重复，两处需手工同步易失真），「是否已开发」改以 component 指向为唯一事实源。
+- ✅ 补登 `VehicleStatus` 车辆库存状态字典头 + 4 条字典项（`sql/dict.sql`），并同步数据库（录入/编辑后按车型阈值触发预警依赖该字典）；
+- ✅ 修复 `BrandModelServiceImplTest` 一处编译错误（`VehicleModelQuery` 未导入，改全限定名）；
+- ✅ 前端补 `formatDate` 工具（兼容后端日期以数组序列化的既有现象），车辆/预警页日期正常展示；
+- ✅ `VIN_DUPLICATED` 错误信息修复（`BizException` 传 `ResultCode` + msg 覆盖了默认前缀，改显式拼装完整提示）。
+- ✅ 修复异步导出 `@Async` + 事务竞态（任务永远停在「处理中」）：`ExportTaskServiceImpl.submit` 原在事务内直接调 `@Async` 方法，异步线程于事务提交前 `selectById` 查不到刚插入的任务即 `return`，导致任务卡死；改为 `TransactionSynchronization.afterCommit` 回调在事务提交后再触发异步执行，端到端验证任务正常转「成功」并产出 xlsx。
 
 **未开始**
 
-- ⬜ 一期剩余：品牌车型 + 车辆档案 + 库存（登录权限、员工管理已完成）
-- ⬜ 二期：客户 + 跟进 + 订单 + 合同（**核心链路**）
-- ⬜ 三期：回访 + 个人中心 + 统计面板 + 导出 + WebSocket 实时消息（FR-11.x）
-- ⬜ 前端业务页面：品牌车型/车辆/库存/客户/跟进/订单/合同/回访/统计/消息中心，均为占位，待对应后端接口就绪后逐模块实现（员工管理页已完成）
-- ⬜ 测试验收：订单状态机 / 金额 / 数据归属权限的单测尚无覆盖（认证 16 项 + 员工 23 项已绿）；需求 12 条验收项均未走通
+- ✅ ~~一期~~：**一期已全部完成**（认证登录、字典、员工管理、品牌车型、车辆档案、库存预警）
+- ✅ ~~二期~~：**二期已全部完成**（客户/跟进 + 销售订单/合同核心链路）
+- ✅ ~~三期~~：**三期已全部完成**（售后回访 + 统计面板 + 导出 + WebSocket 实时消息）
+- ✅ 前端业务页面：回访/统计/消息中心/导出记录已全部切换为真实页面（一~三期全部页面落地）
+- ⬜ 测试验收：订单状态机 / 金额 / 数据归属权限的单测尚无覆盖（认证 16 项 + 员工 23 项 + 品牌车型若干项已绿）；需求第 12 章验收项尚未完整走通
 
-**下一步顺序**：一期品牌车型接口（`t_brand`/`t_vehicle_model`，含 FR-9.4~9.7 停用而非删除、库存预警阈值配置）→ 车辆档案与库存 → 二期核心链路。每模块遵循 2.10：契约定稿 → 后端留壳 → 前端封装 → 双侧实现 → 联调。WebSocket/EasyExcel 依赖须先联网补齐（本机仓库版本不兼容），故三期相关功能排在依赖就绪之后。
+**下一步顺序**：一、二、三期已全部完成。下一步进入**测试验收阶段**：订单状态机 / 金额 / 数据归属权限单测补齐，需求第 12 章验收项走通；并收尾遗留待修项（`/health` 等标准端点、`HealthController` 及自检接口清理、端口 8080/18080 统一、FOLLOW_UP_DUE 定时任务等）。
 
 ---
 
@@ -445,7 +459,7 @@ npm run format                      # Prettier 格式化 src 下的 js/vue/scss/
 
 # 数据库
 mysql -uroot -p car_sales -e "source sql/schema.sql"  # 1. 建表（16 张业务表 + 字典表 2 张，可重复执行）
-mysql -uroot -p car_sales -e "source sql/dict.sql"    # 2. 编码字典（25 个字典 / 102 条字典项）
+mysql -uroot -p car_sales -e "source sql/dict.sql"    # 2. 编码字典（26 个字典 / 106 条字典项）
 mysql -uroot -p car_sales -e "source sql/init.sql"    # 3. 基础数据（管理员 admin/Admin@123 + 演示品牌车型，幂等）
 ```
 
@@ -480,8 +494,7 @@ mvn -o -B org.apache.maven.plugins:maven-compiler-plugin:3.10.1:testCompile org.
 ```
 
 - 依赖 `spring-security-crypto` 使用 **6.1.5**（本机仓库无 5.7.11），只用于 `BCryptPasswordEncoder`；
-- 本机仓库缺 WebSocket（`spring-websocket` 5.3.31）、EasyExcel、`micrometer-core`：联网补齐前，WebSocket 推送与 Excel 导出无法在本机构建验证，写这两个模块前先确认依赖可用；
-
+- WebSocket 与 Excel 导出依赖已联网补齐（`spring-boot-starter-websocket 2.7.18` + `cn.idev.excel:fastexcel 1.3.0`），见「遗留待修」；
 ---
 
 ## 五、给 Claude 的工作约定

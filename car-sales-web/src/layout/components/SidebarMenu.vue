@@ -4,9 +4,9 @@
       :default-active="activeMenu"
       :collapse="collapsed"
       :collapse-transition="false"
-      background-color="#1f2d3d"
-      text-color="#bfcbd9"
-      active-text-color="#ffffff"
+      background-color="transparent"
+      text-color="#b4bbc2"
+      active-text-color="#f1e6cc"
       router
       unique-opened
     >
@@ -77,19 +77,27 @@ const menuRoutes = computed(() => {
 <style scoped lang="scss">
 .sidebar-menu {
   height: 100%;
-  background-color: #1f2d3d;
+  background-color: transparent;
 
   :deep(.el-menu) {
     border-right: none;
   }
 
+  :deep(.el-menu-item),
+  :deep(.el-sub-menu__title) {
+    height: 40px;
+    line-height: 40px;
+  }
+
+  // 激活项：浅金背景 + 左侧金色竖条（对齐参考项目 nav-item.active）
   :deep(.el-menu-item.is-active) {
-    background-color: #409eff !important;
+    background-color: rgba(201, 169, 106, 0.1) !important;
+    box-shadow: inset 2px 0 0 #c9a96a;
   }
 
   :deep(.el-menu-item:hover),
   :deep(.el-sub-menu__title:hover) {
-    background-color: #001528 !important;
+    background-color: rgba(255, 255, 255, 0.045) !important;
   }
 }
 </style>

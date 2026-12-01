@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.carsales.mapper.StockAlertMapper">
+
+    <!--
+      库存预警 VO 映射。alertTypeName / handleStatusName 由 Service 译码填充，
+      handledByName 由 LEFT JOIN 员工表带出。
+    -->
+    <resultMap id="AlertVoMap" type="com.carsales.vo.StockAlertVO">
+        <id column="id" property="id"/>
+        <result column="model_id" property="modelId"/>
+        <result column="brand_name" property="brandName"/>
+        <result column="model_name" property="modelName"/>
+        <result column="alert_type" property="alertType"/>
+        <result column="current_stock" property="currentStock"/>
+        <result column="threshold_value" property="thresholdValue"/>
+        <result column="handle_status" property="handleStatus"/>
+        <result column="alert_time" property="alertTime"/>
+        <result column="handled_by" property="handledBy"/>
+        <result column="handled_name" property="handledByName"/>
+        <result column="handled_time" property="handledTime"/>
+        <result column="remark" property="remark"/>
+    </resultMap>
+
+    <sql id="AlertColumns">
+        a.id, a.model_id, a.alert_type, a.current_stock, a.threshold_value,
+        a.handle_status, a.alert_time, a.handled_by, a.handled_time, a.remark,
+        m.model_name, b.brand_name, e.name AS handled_name
+    </sql>
+
+    <sql id="AlertJoin">
+        FROM t_stock_alert a
+        LEFT JOIN t_vehicle_model m ON a.model_id = m.id AND m.deleted = 0
+        LEFT JOIN t_brand b ON m.brand_id = b.id AND b.deleted = 0
+        LEFT JOIN t_employee e ON a.handled_by = e.id AND e.deleted = 0
+        WHERE a.deleted = 0
+    </sql>
+
+    <!-- 分页查询：按触发时间倒序 -->
+    <select id="selectAlertPage" resultMap="AlertVoMap">
+        SELECT <include refid="AlertColumns"/>
+        <include refid="AlertJoin"/>
+        <if test="q.handleStatus != null">
+            AND a.handle_status = #{q.handleStatus}
+        </if>
+        <if test="q.alertType != null">
+            AND a.alert_type = #{q.alertType}
+        </if>
+        ORDER BY a.alert_time DESC, a.id DESC
+    </select>
+
+    <!-- 详情 -->
+    <select id="selectAlertDetail" resultMap="AlertVoMap">
+        SELECT <include refid="AlertColumns"/>
+        <include refid="AlertJoin"/>
+          AND a.id = #{id}
+    </select>
+
+    <!--
+      upsert 预警（CLAUDE.md 2.5）：按 uk_model_type (model_id, alert_type)，
+      已存在则更新在库数/阈值/触发时间并重置为未处理，禁止每次触发新增一行。
+    -->
+    <insert id="upsertAlert">
+        INSERT INTO t_stock_alert
+            (model_id, alert_type, current_stock, threshold_value, handle_status,
+             alert_time, remark, create_time, update_time, deleted)
+        VALUES
+            (#{modelId}, #{alertType}, #{currentStock}, #{thresholdValue}, 1,
+             #{alertTime}, #{remark}, NOW(), NOW(), 0)
+        ON DUPLICATE KEY UPDATE
+            current_stock = #{currentStock},
+            threshold_value = #{thresholdValue},
+            handle_status = 1,
+            alert_time = #{alertTime},
+            remark = #{remark},
+            update_time = NOW()
+    </insert>
+
+</mapper>

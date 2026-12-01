@@ -30,6 +30,7 @@ export const DICT_CODE = {
   GENDER: 'Gender',
   EMPLOYEE_STATUS: 'EmployeeStatus',
   ENABLE_STATUS: 'EnableStatus',
+  VEHICLE_STATUS: 'VehicleStatus',
   FUEL_TYPE: 'FuelType',
   GEARBOX_TYPE: 'GearboxType',
   CUSTOMER_SOURCE: 'CustomerSource',

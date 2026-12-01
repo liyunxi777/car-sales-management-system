@@ -49,6 +49,31 @@ export function formatDateTime(date = new Date()) {
 }
 
 /**
+ * 日期/时间展示格式化：兼容后端可能下发的两种形态——
+ * 字符串（`yyyy-MM-dd` / `yyyy-MM-dd HH:mm:ss`）或 LocalDate/LocalDateTime 的数组形式
+ * （`[2026,11,30]` / `[2026,11,30,19,41,13]`）。
+ * @param {string|number[]|null} value 原始值
+ * @param {boolean} [withTime] 是否带时间；true 时截取到秒
+ * @returns {string} 格式化结果；空值返回 '-'
+ */
+export function formatDate(value, withTime = false) {
+  if (value === null || value === undefined || value === '') return '-'
+  if (typeof value === 'string') {
+    return withTime ? value.slice(0, 19) : value.slice(0, 10)
+  }
+  if (Array.isArray(value)) {
+    const [y, m, d, hh, mm, ss] = value
+    const pad = n => String(n).padStart(2, '0')
+    const date = `${y}-${pad(m)}-${pad(d)}`
+    if (withTime && hh !== undefined) {
+      return `${date} ${pad(hh)}:${pad(mm ?? 0)}:${pad(ss ?? 0)}`
+    }
+    return date
+  }
+  return String(value)
+}
+
+/**
  * 移除对象中值为 null / undefined / '' 的键。
  * 列表查询提交前调用，避免把空条件拼进 query string。
  * @param {object} obj

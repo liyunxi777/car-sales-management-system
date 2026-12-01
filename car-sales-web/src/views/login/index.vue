@@ -2,8 +2,9 @@
   <div class="login-page">
     <div class="login-card">
       <div class="login-card__header">
+        <div class="login-card__mark"><span></span></div>
         <h1 class="login-card__title">{{ appTitle }}</h1>
-        <p class="login-card__subtitle">整车销售全流程管理</p>
+        <p class="login-card__subtitle">AUTO SALES · 整车销售全流程管理</p>
       </div>
 
       <el-form
@@ -120,37 +121,65 @@ async function handleLogin() {
 @use '@/assets/styles/variables.scss' as *;
 
 .login-page {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
   min-height: 100vh;
-  background: linear-gradient(135deg, #1f2d3d 0%, #2c3e50 50%, #34495e 100%);
+  overflow: hidden;
+  background:
+    radial-gradient(1200px 600px at 85% -10%, rgba(201, 169, 106, 0.08), transparent 60%),
+    linear-gradient(150deg, #181d23 0%, #14181d 55%, #0f1216 100%);
 }
 
 .login-card {
   width: 400px;
   padding: 40px 36px 28px;
   background-color: #fff;
+  border: 1px solid #e7e3d9;
   border-radius: 8px;
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.25);
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.35);
 
   &__header {
     margin-bottom: 28px;
     text-align: center;
   }
 
+  &__mark {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    margin: 0 auto 18px;
+    border: 1px solid rgba(201, 169, 106, 0.65);
+    border-radius: 3px;
+    background: linear-gradient(135deg, rgba(201, 169, 106, 0.14), rgba(201, 169, 106, 0));
+    transform: rotate(45deg);
+
+    span {
+      width: 12px;
+      height: 12px;
+      background: #c9a96a;
+      border-radius: 2px;
+      box-shadow: 0 0 12px rgba(201, 169, 106, 0.5);
+      transform: rotate(-45deg);
+    }
+  }
+
   &__title {
     margin: 0;
-    font-size: 24px;
+    font-size: 22px;
     font-weight: 600;
-    color: #303133;
-    letter-spacing: 1px;
+    color: #1f242a;
+    letter-spacing: 3px;
   }
 
   &__subtitle {
-    margin: 8px 0 0;
-    font-size: 13px;
-    color: #909399;
+    margin: 10px 0 0;
+    font-size: 12px;
+    color: #8a9098;
+    letter-spacing: 0.5px;
   }
 
   &__form {
@@ -171,7 +200,7 @@ async function handleLogin() {
 
   &__hint {
     font-size: 12px;
-    color: #c0c4cc;
+    color: #b0b4ae;
   }
 }
 </style>

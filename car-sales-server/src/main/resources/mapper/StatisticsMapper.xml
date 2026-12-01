@@ -1,0 +1,169 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.carsales.mapper.StatisticsMapper">
+
+    <!-- 订单创建时间范围过滤（销售统计复用） -->
+    <sql id="OrderTimeRange">
+        <if test="q.startDate != null and q.startDate != ''">
+            AND o.create_time &gt;= CONCAT(#{q.startDate}, ' 00:00:00')
+        </if>
+        <if test="q.endDate != null and q.endDate != ''">
+            AND o.create_time &lt;= CONCAT(#{q.endDate}, ' 23:59:59')
+        </if>
+    </sql>
+
+    <!-- ==================== 销售统计 ==================== -->
+
+    <resultMap id="SalesSummaryMap" type="com.carsales.vo.StatisticsSalesVO">
+        <result column="orderCount" property="orderCount"/>
+        <result column="deliveryCount" property="deliveryCount"/>
+        <result column="dealAmount" property="dealAmount"/>
+        <result column="depositAmount" property="depositAmount"/>
+    </resultMap>
+
+    <select id="selectSalesSummary" resultMap="SalesSummaryMap">
+        SELECT COUNT(*) AS orderCount,
+               COUNT(CASE WHEN o.delivered = 1 THEN 1 END) AS deliveryCount,
+               CAST(IFNULL(SUM(CASE WHEN o.status = 4 THEN o.deal_price ELSE 0 END), 0) AS CHAR) AS dealAmount,
+               CAST(IFNULL(SUM(o.deposit_amount), 0) AS CHAR) AS depositAmount
+        FROM t_sales_order o
+        WHERE o.deleted = 0
+        <include refid="OrderTimeRange"/>
+    </select>
+
+    <resultMap id="NameValueMap" type="com.carsales.vo.NameValueVO">
+        <result column="name" property="name"/>
+        <result column="value" property="value"/>
+        <result column="amount" property="amount"/>
+    </resultMap>
+
+    <select id="selectMonthlyTrend" resultMap="NameValueMap">
+        SELECT DATE_FORMAT(o.create_time, '%Y-%m') AS name, COUNT(*) AS value
+        FROM t_sales_order o
+        WHERE o.deleted = 0
+        <include refid="OrderTimeRange"/>
+        GROUP BY DATE_FORMAT(o.create_time, '%Y-%m')
+        ORDER BY name ASC
+    </select>
+
+    <select id="selectSalesByBrand" resultMap="NameValueMap">
+        SELECT b.brand_name AS name, COUNT(*) AS value,
+               CAST(IFNULL(SUM(o.deal_price), 0) AS CHAR) AS amount
+        FROM t_sales_order o
+        JOIN t_vehicle v ON o.vehicle_id = v.id AND v.deleted = 0
+        JOIN t_vehicle_model m ON v.model_id = m.id AND m.deleted = 0
+        JOIN t_brand b ON m.brand_id = b.id AND b.deleted = 0
+        WHERE o.deleted = 0
+        <include refid="OrderTimeRange"/>
+        GROUP BY b.id, b.brand_name
+        ORDER BY value DESC
+    </select>
+
+    <select id="selectSalesByModel" resultMap="NameValueMap">
+        SELECT m.model_name AS name, COUNT(*) AS value
+        FROM t_sales_order o
+        JOIN t_vehicle v ON o.vehicle_id = v.id AND v.deleted = 0
+        JOIN t_vehicle_model m ON v.model_id = m.id AND m.deleted = 0
+        WHERE o.deleted = 0
+        <include refid="OrderTimeRange"/>
+        GROUP BY m.id, m.model_name
+        ORDER BY value DESC
+    </select>
+
+    <select id="selectSalesByStaff" resultMap="NameValueMap">
+        SELECT e.name AS name, COUNT(*) AS value,
+               CAST(IFNULL(SUM(o.deal_price), 0) AS CHAR) AS amount
+        FROM t_sales_order o
+        JOIN t_employee e ON o.sales_id = e.id
+        WHERE o.deleted = 0
+        <include refid="OrderTimeRange"/>
+        GROUP BY e.id, e.name
+        ORDER BY value DESC
+    </select>
+
+    <!-- ==================== 库存统计 ==================== -->
+
+    <resultMap id="StockSummaryMap" type="com.carsales.vo.StatisticsStockVO">
+        <result column="totalStock" property="totalStock"/>
+        <result column="totalStockValue" property="totalStockValue"/>
+        <result column="alertCount" property="alertCount"/>
+    </resultMap>
+
+    <select id="selectStockSummary" resultMap="StockSummaryMap">
+        SELECT (SELECT COUNT(*) FROM t_vehicle WHERE deleted = 0 AND status = 1) AS totalStock,
+               (SELECT CAST(IFNULL(SUM(sale_price), 0) AS CHAR) FROM t_vehicle WHERE deleted = 0 AND status = 1) AS totalStockValue,
+               (SELECT COUNT(DISTINCT model_id) FROM t_stock_alert WHERE deleted = 0 AND handle_status = 1) AS alertCount
+    </select>
+
+    <select id="selectStockByModel" resultMap="NameValueMap">
+        SELECT m.model_name AS name, COUNT(*) AS value,
+               CAST(IFNULL(SUM(v.sale_price), 0) AS CHAR) AS amount
+        FROM t_vehicle v
+        JOIN t_vehicle_model m ON v.model_id = m.id AND m.deleted = 0
+        WHERE v.deleted = 0 AND v.status = 1
+        GROUP BY m.id, m.model_name
+        ORDER BY value DESC
+    </select>
+
+    <!-- ==================== 客户统计 ==================== -->
+
+    <resultMap id="CustomerSummaryMap" type="com.carsales.vo.StatisticsCustomerVO">
+        <result column="totalCount" property="totalCount"/>
+        <result column="newCount" property="newCount"/>
+        <result column="dealtCount" property="dealtCount"/>
+    </resultMap>
+
+    <select id="selectCustomerSummary" resultMap="CustomerSummaryMap">
+        SELECT (SELECT COUNT(*) FROM t_customer WHERE deleted = 0) AS totalCount,
+               (SELECT COUNT(*) FROM t_customer WHERE deleted = 0
+                <if test="q.startDate != null and q.startDate != ''">
+                    AND create_time &gt;= CONCAT(#{q.startDate}, ' 00:00:00')
+                </if>
+                <if test="q.endDate != null and q.endDate != ''">
+                    AND create_time &lt;= CONCAT(#{q.endDate}, ' 23:59:59')
+                </if>
+               ) AS newCount,
+               (SELECT COUNT(*) FROM t_customer WHERE deleted = 0 AND status = 2) AS dealtCount
+    </select>
+
+    <select id="selectCustomerByIntent" resultMap="NameValueMap">
+        SELECT intent_level AS name, COUNT(*) AS value
+        FROM t_customer
+        WHERE deleted = 0
+        GROUP BY intent_level
+    </select>
+
+    <select id="selectCustomerBySource" resultMap="NameValueMap">
+        SELECT CAST(source AS CHAR) AS name, COUNT(*) AS value
+        FROM t_customer
+        WHERE deleted = 0
+        GROUP BY source
+    </select>
+
+    <select id="selectCustomerByStaff" resultMap="NameValueMap">
+        SELECT e.name AS name, COUNT(*) AS value,
+               CAST(IFNULL(SUM(CASE WHEN c.status = 2 THEN 1 ELSE 0 END), 0) AS CHAR) AS amount
+        FROM t_customer c
+        JOIN t_employee e ON c.sales_id = e.id
+        WHERE c.deleted = 0
+        GROUP BY e.id, e.name
+        ORDER BY value DESC
+    </select>
+
+    <!-- ==================== 回访统计 ==================== -->
+
+    <select id="selectRevisitBySatisfaction" resultMap="NameValueMap">
+        SELECT CAST(r.satisfaction AS CHAR) AS name, COUNT(*) AS value
+        FROM t_revisit_record r
+        WHERE r.deleted = 0
+        <if test="q.startDate != null and q.startDate != ''">
+            AND r.visit_time &gt;= CONCAT(#{q.startDate}, ' 00:00:00')
+        </if>
+        <if test="q.endDate != null and q.endDate != ''">
+            AND r.visit_time &lt;= CONCAT(#{q.endDate}, ' 23:59:59')
+        </if>
+        GROUP BY r.satisfaction
+    </select>
+
+</mapper>

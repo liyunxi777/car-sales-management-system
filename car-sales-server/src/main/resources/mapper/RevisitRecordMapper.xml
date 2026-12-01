@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.carsales.mapper.RevisitRecordMapper">
+
+    <resultMap id="RecordVoMap" type="com.carsales.vo.RevisitRecordVO">
+        <id column="id" property="id"/>
+        <result column="task_id" property="taskId"/>
+        <result column="order_id" property="orderId"/>
+        <result column="customer_id" property="customerId"/>
+        <result column="visit_by" property="visitBy"/>
+        <result column="visit_time" property="visitTime"/>
+        <result column="visit_way" property="visitWay"/>
+        <result column="visit_type" property="visitType"/>
+        <result column="content" property="content"/>
+        <result column="satisfaction" property="satisfaction"/>
+        <result column="need_follow" property="needFollow"/>
+        <result column="order_no" property="orderNo"/>
+        <result column="customer_name" property="customerName"/>
+        <result column="visit_by_name" property="visitByName"/>
+    </resultMap>
+
+    <sql id="RecordColumns">
+        r.id, r.task_id, r.order_id, r.customer_id, r.visit_by, r.visit_time,
+        r.visit_way, r.visit_type, r.content, r.satisfaction, r.need_follow,
+        o.order_no,
+        c.name AS customer_name,
+        e.name AS visit_by_name
+    </sql>
+
+    <sql id="RecordJoin">
+        FROM t_revisit_record r
+        LEFT JOIN t_sales_order o ON r.order_id = o.id
+        LEFT JOIN t_customer c ON r.customer_id = c.id AND c.deleted = 0
+        LEFT JOIN t_employee e ON r.visit_by = e.id
+        WHERE r.deleted = 0
+    </sql>
+
+    <select id="selectRecordPage" resultMap="RecordVoMap">
+        SELECT <include refid="RecordColumns"/>
+        <include refid="RecordJoin"/>
+        <if test="q.satisfaction != null">
+            AND r.satisfaction = #{q.satisfaction}
+        </if>
+        <if test="q.orderId != null">
+            AND r.order_id = #{q.orderId}
+        </if>
+        <if test="q.salesId != null">
+            AND r.visit_by = #{q.salesId}
+        </if>
+        <if test="q.visitTimeStart != null and q.visitTimeStart != ''">
+            AND r.visit_time &gt;= CONCAT(#{q.visitTimeStart}, ' 00:00:00')
+        </if>
+        <if test="q.visitTimeEnd != null and q.visitTimeEnd != ''">
+            AND r.visit_time &lt;= CONCAT(#{q.visitTimeEnd}, ' 23:59:59')
+        </if>
+        ORDER BY r.visit_time DESC, r.id DESC
+    </select>
+
+    <select id="selectByTask" resultMap="RecordVoMap">
+        SELECT <include refid="RecordColumns"/>
+        <include refid="RecordJoin"/>
+          AND r.task_id = #{taskId}
+        ORDER BY r.visit_time DESC, r.id DESC
+    </select>
+
+</mapper>

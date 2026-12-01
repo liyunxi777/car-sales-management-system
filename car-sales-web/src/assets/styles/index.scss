@@ -1,9 +1,105 @@
 /**
  * 全局样式。
  *
- * 列表页统一结构（CLAUDE.md 2.7）：搜索表单区 + 操作按钮区 + 表格 + 分页，
- * 下列公共类供各业务页面复用，避免每页重复写布局样式。
+ * 一、Element Plus 主题覆盖：把默认蓝色主题换成「深金 + 米纸白」的黑金质感；
+ * 二、全局基础样式：字体 / 背景 / 滚动条；
+ * 三、列表页统一结构公共类（CLAUDE.md 2.7）：搜索表单区 + 操作按钮区 + 表格 + 分页。
+ *
+ * 设计语言对齐参考项目 yangwang-crm（曜石黑侧边栏 + 香槟金强调 + 米纸白背景）。
  */
+@use '@/assets/styles/variables.scss' as *;
+
+/* ==================== 一、Element Plus 主题覆盖 ==================== */
+:root {
+  // 主色：深金（gold-deep），派生色向米白过渡
+  --el-color-primary: #a6884a;
+  --el-color-primary-light-3: #c1ac80;
+  --el-color-primary-light-5: #d3c4a5;
+  --el-color-primary-light-7: #e4dbc9;
+  --el-color-primary-light-8: #ede7db;
+  --el-color-primary-light-9: #f6f3ed;
+  --el-color-primary-dark-2: #856d3b;
+
+  // 辅助色：低饱和灰调，贴合黑金克制氛围
+  --el-color-success: #7fb09a;
+  --el-color-success-light-3: #99c2b2;
+  --el-color-success-light-5: #b3d3c7;
+  --el-color-success-light-7: #cce3db;
+  --el-color-success-light-8: #d9ebe4;
+  --el-color-success-light-9: #f0f7f4;
+  --el-color-success-dark-2: #658d7b;
+
+  --el-color-warning: #c9a96a;
+  --el-color-warning-light-3: #d4bd8c;
+  --el-color-warning-light-5: #dfcfa8;
+  --el-color-warning-light-7: #e9dfc3;
+  --el-color-warning-light-8: #efe7d2;
+  --el-color-warning-light-9: #f8f3e8;
+  --el-color-warning-dark-2: #a18755;
+
+  --el-color-danger: #b0726b;
+  --el-color-danger-light-3: #c0938d;
+  --el-color-danger-light-5: #d0afab;
+  --el-color-danger-light-7: #dfc8c5;
+  --el-color-danger-light-8: #e7d5d2;
+  --el-color-danger-light-9: #f5ecea;
+  --el-color-danger-dark-2: #8d5b56;
+
+  --el-color-error: #b0726b;
+  --el-color-error-light-3: #c0938d;
+  --el-color-error-light-5: #d0afab;
+  --el-color-error-light-7: #dfc8c5;
+  --el-color-error-light-8: #e7d5d2;
+  --el-color-error-light-9: #f5ecea;
+  --el-color-error-dark-2: #8d5b56;
+
+  --el-color-info: #8a9098;
+  --el-color-info-light-3: #a2a7ad;
+  --el-color-info-light-5: #b9bdc2;
+  --el-color-info-light-7: #d0d3d7;
+  --el-color-info-light-8: #dcdfe2;
+  --el-color-info-light-9: #f0f1f3;
+  --el-color-info-dark-2: #6e737a;
+
+  // 文字色：墨色系
+  --el-text-color-primary: #1f242a;
+  --el-text-color-regular: #4d545d;
+  --el-text-color-secondary: #8a9098;
+  --el-text-color-placeholder: #b0b4ae;
+  --el-text-color-disabled: #c5c9c2;
+
+  // 边框色：米色细线
+  --el-border-color: #e7e3d9;
+  --el-border-color-light: #f0ede5;
+  --el-border-color-lighter: #f0ede5;
+  --el-border-color-extra-light: #f5f2ea;
+  --el-border-color-dark: #d8d2c4;
+  --el-border-color-darker: #c9c2b2;
+
+  // 填充 / 背景色
+  --el-fill-color: #f6f5f1;
+  --el-fill-color-light: #fbfaf7;
+  --el-fill-color-lighter: #fbfaf7;
+  --el-fill-color-extra-light: #fbfaf7;
+  --el-fill-color-dark: #f0ede5;
+  --el-fill-color-darker: #e7e3d9;
+  --el-fill-color-blank: #ffffff;
+
+  --el-bg-color: #ffffff;
+  --el-bg-color-page: #f6f5f1;
+  --el-bg-color-overlay: #ffffff;
+
+  // 圆角 / 阴影
+  --el-border-radius-base: 5px;
+  --el-border-radius-small: 3px;
+  --el-border-radius-round: 20px;
+  --el-box-shadow: 0 2px 14px rgba(30, 32, 27, 0.045);
+  --el-box-shadow-light: 0 2px 14px rgba(30, 32, 27, 0.045);
+  --el-box-shadow-lighter: 0 2px 10px rgba(30, 32, 27, 0.04);
+  --el-box-shadow-dark: 0 8px 26px rgba(20, 24, 28, 0.22);
+}
+
+/* ==================== 二、全局基础样式 ==================== */
 
 * {
   box-sizing: border-box;
@@ -19,17 +115,22 @@ body,
 
 body {
   font-family:
-    -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB',
-    'Microsoft YaHei', Arial, sans-serif;
+    -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', Arial,
+    sans-serif;
   font-size: 14px;
-  color: #303133;
-  background-color: #f5f7fa;
+  color: #1f242a;
+  background-color: #f6f5f1;
   -webkit-font-smoothing: antialiased;
 }
 
 a {
   color: inherit;
   text-decoration: none;
+}
+
+::selection {
+  background: #efe3c8;
+  color: #1f242a;
 }
 
 // 滚动条统一细化，避免 Windows 下默认滚动条过宽
@@ -39,11 +140,11 @@ a {
 }
 
 ::-webkit-scrollbar-thumb {
-  background-color: rgba(144, 147, 153, 0.3);
+  background-color: rgba(138, 144, 152, 0.32);
   border-radius: 4px;
 
   &:hover {
-    background-color: rgba(144, 147, 153, 0.5);
+    background-color: rgba(138, 144, 152, 0.5);
   }
 }
 
@@ -51,19 +152,21 @@ a {
   background-color: transparent;
 }
 
-/* ---------- 列表页公共布局 ---------- */
+/* ==================== 三、列表页公共布局 ==================== */
 
 // 页面容器
 .page-container {
-  padding: 16px;
+  padding: $content-padding;
 }
 
-// 搜索表单区
+// 搜索表单区：白色卡片 + 细边框 + 轻阴影
 .search-bar {
   padding: 18px 18px 2px;
-  margin-bottom: 12px;
+  margin-bottom: 14px;
   background-color: #fff;
-  border-radius: 4px;
+  border: 1px solid #e7e3d9;
+  border-radius: 5px;
+  box-shadow: 0 2px 14px rgba(30, 32, 27, 0.045);
 
   .el-form-item {
     margin-bottom: 16px;
@@ -76,7 +179,7 @@ a {
   flex-wrap: wrap;
   gap: 8px;
   align-items: center;
-  margin-bottom: 12px;
+  margin-bottom: 14px;
 
   // 右侧留白，便于放置刷新、列设置等次要操作
   &__right {
@@ -84,10 +187,13 @@ a {
   }
 }
 
-// 表格容器
+// 表格容器：白色卡片 + 细边框 + 轻阴影
 .table-card {
   background-color: #fff;
-  border-radius: 4px;
+  border: 1px solid #e7e3d9;
+  border-radius: 5px;
+  box-shadow: 0 2px 14px rgba(30, 32, 27, 0.045);
+  overflow: hidden;
 }
 
 // 分页区：统一右对齐
@@ -106,15 +212,15 @@ a {
 }
 
 .text-muted {
-  color: #909399;
+  color: #8a9098;
 }
 
 .text-danger {
-  color: #f56c6c;
+  color: #b0726b;
 }
 
 .text-success {
-  color: #67c23a;
+  color: #7fb09a;
 }
 
 // 表格内多行省略
@@ -127,4 +233,32 @@ a {
 // 详情页描述列表的间距
 .detail-section {
   margin-bottom: 20px;
+}
+
+/* ---------- 主按钮黑金化 ---------- */
+// 对齐参考项目 btn-primary：深曜石渐变底 + 香槟金文字，替代默认纯色主按钮。
+// 仅作用于实心主按钮，不干扰 link / plain / text 变体。
+.el-button--primary:not(.is-link):not(.is-plain):not(.is-text) {
+  background-image: linear-gradient(180deg, #252b33, #171b21);
+  border-color: #171b21;
+  color: #e6d3a6;
+  box-shadow: 0 2px 5px rgba(20, 24, 28, 0.12);
+  transition:
+    transform 0.25s ease,
+    box-shadow 0.25s ease,
+    border-color 0.25s ease;
+
+  &:hover {
+    border-color: #a6884a;
+    color: #f1e6cc;
+    transform: translateY(-1px);
+    box-shadow: 0 5px 14px rgba(20, 24, 28, 0.18);
+  }
+
+  &:active {
+    border-color: #a6884a;
+    color: #f1e6cc;
+    transform: none;
+    box-shadow: 0 2px 5px rgba(20, 24, 28, 0.12);
+  }
 }

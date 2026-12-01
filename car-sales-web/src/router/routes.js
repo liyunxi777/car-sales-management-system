@@ -15,6 +15,13 @@ import { ROLE } from '@/utils/constants'
  */
 
 const NotImplemented = () => import('@/views/common/NotImplemented.vue')
+const FollowUp = () => import('@/views/customer/followUp.vue')
+const RevisitTask = () => import('@/views/revisit/task.vue')
+const RevisitRecord = () => import('@/views/revisit/record.vue')
+const StatisticsStock = () => import('@/views/statistics/stock.vue')
+const StatisticsCustomer = () => import('@/views/statistics/customer.vue')
+const MessageCenter = () => import('@/views/messages/index.vue')
+const ExportTasks = () => import('@/views/export/tasks.vue')
 
 export const constantRoutes = [
   {
@@ -61,21 +68,21 @@ export const layoutRoutes = [
           {
             path: 'list',
             name: 'VehicleList',
-            component: NotImplemented,
+            component: () => import('@/views/vehicle/index.vue'),
             // 矩阵：车辆档案 ADMIN 增/改/删/查，SALES 查，STOCK 增/改/查，FINANCE 查
             meta: { title: '车辆档案', roles: [] }
           },
           {
             path: 'stock-in',
             name: 'VehicleStockIn',
-            component: NotImplemented,
+            component: () => import('@/views/vehicle/index.vue'),
             // 新车入库：仅 ADMIN 与 STOCK（FR-5.9 / 4.4）
             meta: { title: '新车入库', roles: [ROLE.ADMIN, ROLE.STOCK] }
           },
           {
             path: 'stock',
             name: 'StockOverview',
-            component: NotImplemented,
+            component: () => import('@/views/vehicle/index.vue'),
             // 库存查询：四角色均可查
             meta: { title: '库存查询', roles: [] }
           },
@@ -84,7 +91,7 @@ export const layoutRoutes = [
             // `/stock/alert?modelId=` 严格一致，否则库存预警消息点击跳转会 404
             path: '/stock/alert',
             name: 'StockAlert',
-            component: NotImplemented,
+            component: () => import('@/views/vehicle/alert.vue'),
             // 库存预警：ADMIN/STOCK 可处理，SALES/FINANCE 只读（矩阵「库存查询/预警」）
             meta: { title: '库存预警', roles: [] }
           }
@@ -101,7 +108,7 @@ export const layoutRoutes = [
           {
             path: 'list',
             name: 'CustomerList',
-            component: NotImplemented,
+            component: () => import('@/views/customer/index.vue'),
             // 客户档案：ADMIN 全部，SALES 本人，STOCK/FINANCE 只读
             meta: { title: '客户档案', roles: [] }
           },
@@ -115,7 +122,7 @@ export const layoutRoutes = [
           {
             path: 'follow-up',
             name: 'FollowUp',
-            component: NotImplemented,
+            component: FollowUp,
             // 跟进记录：矩阵中 STOCK 为「—」，不开放
             meta: {
               title: '跟进记录',
@@ -140,7 +147,7 @@ export const layoutRoutes = [
           {
             path: 'list',
             name: 'OrderList',
-            component: NotImplemented,
+            component: () => import('@/views/order/index.vue'),
             meta: {
               title: '销售订单',
               roles: [ROLE.ADMIN, ROLE.SALES, ROLE.FINANCE]
@@ -149,7 +156,7 @@ export const layoutRoutes = [
           {
             path: ':id',
             name: 'OrderDetail',
-            component: NotImplemented,
+            component: () => import('@/views/order/index.vue'),
             // 消息跳转目标（BizType.SALES_ORDER → /order/{id}）
             meta: {
               title: '订单详情',
@@ -160,14 +167,14 @@ export const layoutRoutes = [
           {
             path: 'audit',
             name: 'OrderAudit',
-            component: NotImplemented,
+            component: () => import('@/views/order/index.vue'),
             // 订单审核为管理员专属（CLAUDE.md 1.4）
             meta: { title: '订单审核', roles: [ROLE.ADMIN] }
           },
           {
             path: '/contract/list',
             name: 'ContractList',
-            component: NotImplemented,
+            component: () => import('@/views/contract/index.vue'),
             meta: {
               title: '购车合同',
               roles: [ROLE.ADMIN, ROLE.SALES, ROLE.FINANCE]
@@ -176,7 +183,7 @@ export const layoutRoutes = [
           {
             path: '/contract/:id',
             name: 'ContractDetail',
-            component: NotImplemented,
+            component: () => import('@/views/contract/index.vue'),
             // 消息跳转目标（BizType.CONTRACT → /contract/{id}）
             meta: {
               title: '合同详情',
@@ -201,7 +208,7 @@ export const layoutRoutes = [
           {
             path: 'task',
             name: 'RevisitTask',
-            component: NotImplemented,
+            component: RevisitTask,
             meta: {
               title: '回访任务',
               roles: [ROLE.ADMIN, ROLE.SALES, ROLE.FINANCE]
@@ -210,7 +217,7 @@ export const layoutRoutes = [
           {
             path: 'task/:id',
             name: 'RevisitTaskDetail',
-            component: NotImplemented,
+            component: RevisitTask,
             // 消息跳转目标（BizType.REVISIT_TASK → /revisit/task/{id}）
             meta: {
               title: '回访任务详情',
@@ -221,7 +228,7 @@ export const layoutRoutes = [
           {
             path: 'record',
             name: 'RevisitRecord',
-            component: NotImplemented,
+            component: RevisitRecord,
             meta: {
               title: '回访记录',
               roles: [ROLE.ADMIN, ROLE.SALES, ROLE.FINANCE]
@@ -234,7 +241,8 @@ export const layoutRoutes = [
       {
         path: 'statistics',
         name: 'Statistics',
-        redirect: '/statistics/sales',
+        // 销售统计已移至首页展示，此处默认落点为三类角色均可访问的「导出记录」
+        redirect: '/export/tasks',
         meta: {
           title: '数据统计',
           icon: 'TrendCharts',
@@ -243,30 +251,23 @@ export const layoutRoutes = [
         },
         children: [
           {
-            path: 'sales',
-            name: 'StatisticsSales',
-            component: NotImplemented,
-            // 销售/财务统计：ADMIN + FINANCE（FR-10.1~10.4）
-            meta: { title: '销售统计', roles: [ROLE.ADMIN, ROLE.FINANCE] }
-          },
-          {
             path: 'stock',
             name: 'StatisticsStock',
-            component: NotImplemented,
+            component: StatisticsStock,
             // 库存统计：ADMIN + STOCK（FR-10.5）
             meta: { title: '库存统计', roles: [ROLE.ADMIN, ROLE.STOCK] }
           },
           {
             path: 'customer',
             name: 'StatisticsCustomer',
-            component: NotImplemented,
+            component: StatisticsCustomer,
             // 客户统计：仅 ADMIN（FR-10.6~10.8）
             meta: { title: '客户统计', roles: [ROLE.ADMIN] }
           },
           {
             path: '/export/tasks',
             name: 'ExportTasks',
-            component: NotImplemented,
+            component: ExportTasks,
             // 导出记录：FR-10.10 可导出的三类角色，SALES 不开放
             meta: {
               title: '导出记录',
@@ -304,7 +305,7 @@ export const layoutRoutes = [
       {
         path: 'messages',
         name: 'MessageCenter',
-        component: NotImplemented,
+        component: MessageCenter,
         // 四类角色均可访问（需求 5.11）
         meta: { title: '消息中心', icon: 'ChatDotRound', roles: [] }
       },

@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.carsales.mapper.CustomerMapper">
+
+    <!--
+      客户 VO 映射。显式列名 + resultMap（CLAUDE.md 2.5：禁止 SELECT *）。
+      LEFT JOIN 品牌/车型/员工带出名称：即使关联行缺失（如品牌被删），客户仍应能查出，
+      对应名称列为 null，由前端降级显示，不应整行消失。
+      枚举列 gender/source/status 直接映射为 Integer（VO 字段），不经过实体枚举映射。
+    -->
+    <resultMap id="CustomerVoMap" type="com.carsales.vo.CustomerVO">
+        <id column="id" property="id"/>
+        <result column="name" property="name"/>
+        <result column="gender" property="gender"/>
+        <result column="phone" property="phone"/>
+        <result column="intent_brand_id" property="intentBrandId"/>
+        <result column="intent_brand_name" property="intentBrandName"/>
+        <result column="intent_model_id" property="intentModelId"/>
+        <result column="intent_model_name" property="intentModelName"/>
+        <result column="intent_level" property="intentLevel"/>
+        <result column="source" property="source"/>
+        <result column="status" property="status"/>
+        <result column="sales_id" property="salesId"/>
+        <result column="sales_name" property="salesName"/>
+        <result column="next_follow_time" property="nextFollowTime"/>
+        <result column="deal_time" property="dealTime"/>
+        <result column="remark" property="remark"/>
+        <result column="create_time" property="createTime"/>
+    </resultMap>
+
+    <sql id="CustomerColumns">
+        c.id, c.name, c.gender, c.phone,
+        c.intent_brand_id, c.intent_model_id, c.intent_level,
+        c.source, c.status, c.sales_id, c.next_follow_time, c.deal_time,
+        c.remark, c.create_time,
+        b.brand_name AS intent_brand_name,
+        m.model_name AS intent_model_name,
+        e.name AS sales_name
+    </sql>
+
+    <sql id="CustomerJoin">
+        FROM t_customer c
+        LEFT JOIN t_brand b ON c.intent_brand_id = b.id AND b.deleted = 0
+        LEFT JOIN t_vehicle_model m ON c.intent_model_id = m.id AND m.deleted = 0
+        LEFT JOIN t_employee e ON c.sales_id = e.id
+        WHERE c.deleted = 0
+    </sql>
+
+    <select id="selectCustomerPage" resultMap="CustomerVoMap">
+        SELECT <include refid="CustomerColumns"/>
+        <include refid="CustomerJoin"/>
+        <if test="q.keyword != null and q.keyword != ''">
+            AND (c.name LIKE CONCAT('%', #{q.keyword}, '%')
+                 OR c.phone LIKE CONCAT('%', #{q.keyword}, '%'))
+        </if>
+        <if test="q.intentLevel != null and q.intentLevel != ''">
+            AND c.intent_level = #{q.intentLevel}
+        </if>
+        <if test="q.status != null">
+            AND c.status = #{q.status}
+        </if>
+        <if test="q.source != null">
+            AND c.source = #{q.source}
+        </if>
+        <if test="q.salesId != null">
+            AND c.sales_id = #{q.salesId}
+        </if>
+        ORDER BY c.create_time DESC, c.id DESC
+    </select>
+
+    <select id="selectCustomerDetail" resultMap="CustomerVoMap">
+        SELECT <include refid="CustomerColumns"/>
+        <include refid="CustomerJoin"/>
+          AND c.id = #{id}
+    </select>
+
+    <select id="countOrderByCustomer" resultType="long">
+        SELECT COUNT(*)
+        FROM t_sales_order
+        WHERE customer_id = #{customerId}
+          AND deleted = 0
+    </select>
+
+</mapper>

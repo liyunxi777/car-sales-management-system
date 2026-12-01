@@ -1,0 +1,94 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.carsales.mapper.VehicleMapper">
+
+    <!--
+      车辆 VO 映射。显式列名 + resultMap（CLAUDE.md 2.5：禁止 SELECT *）。
+      brandName / modelName 用 LEFT JOIN 带出，品牌/车型异常缺失时仍能查出车辆。
+      fuelTypeName / gearboxTypeName / statusName 由 Service 层译码填充。
+    -->
+    <resultMap id="VehicleVoMap" type="com.carsales.vo.VehicleVO">
+        <id column="id" property="id"/>
+        <result column="model_id" property="modelId"/>
+        <result column="brand_id" property="brandId"/>
+        <result column="brand_name" property="brandName"/>
+        <result column="model_name" property="modelName"/>
+        <result column="vin_code" property="vinCode"/>
+        <result column="color" property="color"/>
+        <result column="fuel_type" property="fuelType"/>
+        <result column="gearbox_type" property="gearboxType"/>
+        <result column="guide_price" property="guidePrice"/>
+        <result column="sale_price" property="salePrice"/>
+        <result column="engine_no" property="engineNo"/>
+        <result column="produce_date" property="produceDate"/>
+        <result column="inbound_date" property="inboundDate"/>
+        <result column="status" property="status"/>
+        <result column="remark" property="remark"/>
+        <result column="create_time" property="createTime"/>
+        <result column="update_time" property="updateTime"/>
+    </resultMap>
+
+    <sql id="VehicleColumns">
+        v.id, v.model_id, v.vin_code, v.color, v.fuel_type, v.gearbox_type,
+        v.guide_price, v.sale_price, v.engine_no, v.produce_date, v.inbound_date,
+        v.status, v.remark, v.create_time, v.update_time,
+        m.brand_id, m.model_name, b.brand_name
+    </sql>
+
+    <sql id="VehicleJoin">
+        FROM t_vehicle v
+        LEFT JOIN t_vehicle_model m ON v.model_id = m.id AND m.deleted = 0
+        LEFT JOIN t_brand b ON m.brand_id = b.id AND b.deleted = 0
+        WHERE v.deleted = 0
+    </sql>
+
+    <!-- 分页查询：按 id 倒序（最新入库在前） -->
+    <select id="selectVehiclePage" resultMap="VehicleVoMap">
+        SELECT <include refid="VehicleColumns"/>
+        <include refid="VehicleJoin"/>
+        <if test="q.brandId != null">
+            AND b.id = #{q.brandId}
+        </if>
+        <if test="q.modelId != null">
+            AND v.model_id = #{q.modelId}
+        </if>
+        <if test="q.color != null and q.color != ''">
+            AND v.color = #{q.color}
+        </if>
+        <if test="q.status != null">
+            AND v.status = #{q.status}
+        </if>
+        <if test="q.vinCode != null and q.vinCode != ''">
+            AND v.vin_code LIKE CONCAT('%', #{q.vinCode}, '%')
+        </if>
+        ORDER BY v.id DESC
+    </select>
+
+    <!-- 详情 -->
+    <select id="selectVehicleDetail" resultMap="VehicleVoMap">
+        SELECT <include refid="VehicleColumns"/>
+        <include refid="VehicleJoin"/>
+          AND v.id = #{id}
+    </select>
+
+    <!-- 各车型在库数量汇总（status = 1） -->
+    <resultMap id="StockSummaryMap" type="com.carsales.vo.StockSummaryVO">
+        <result column="model_id" property="modelId"/>
+        <result column="brand_name" property="brandName"/>
+        <result column="model_name" property="modelName"/>
+        <result column="in_stock_count" property="inStockCount"/>
+    </resultMap>
+
+    <select id="selectStockSummary" resultMap="StockSummaryMap">
+        SELECT v.model_id, b.brand_name, m.model_name, COUNT(*) AS in_stock_count
+        FROM t_vehicle v
+        LEFT JOIN t_vehicle_model m ON v.model_id = m.id AND m.deleted = 0
+        LEFT JOIN t_brand b ON m.brand_id = b.id AND b.deleted = 0
+        WHERE v.deleted = 0
+          AND v.status = 1
+        GROUP BY v.model_id, b.brand_name, m.model_name
+        ORDER BY in_stock_count DESC, v.model_id ASC
+    </select>
+
+</mapper>

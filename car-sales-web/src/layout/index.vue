@@ -2,8 +2,11 @@
   <div class="app-layout">
     <aside class="app-layout__sidebar" :class="{ 'app-layout__sidebar--collapsed': collapsed }">
       <div class="app-logo">
-        <el-icon class="app-logo__icon"><Van /></el-icon>
-        <span v-show="!collapsed" class="app-logo__text">{{ appTitle }}</span>
+        <div class="app-logo__mark"><span></span></div>
+        <div v-show="!collapsed" class="app-logo__brand">
+          <div class="app-logo__name">{{ appTitle }}</div>
+          <div class="app-logo__sub">AUTO SALES</div>
+        </div>
       </div>
       <sidebar-menu :collapsed="collapsed" />
     </aside>
@@ -195,7 +198,8 @@ onBeforeUnmount(() => {
     flex-shrink: 0;
     width: $sidebar-width;
     overflow: hidden;
-    background-color: $sidebar-bg;
+    background: linear-gradient(180deg, #181d23 0%, #14181d 100%);
+    border-right: 1px solid rgba(255, 255, 255, 0.04);
     transition: width 0.25s;
 
     &--collapsed {
@@ -215,24 +219,54 @@ onBeforeUnmount(() => {
 .app-logo {
   display: flex;
   flex-shrink: 0;
-  gap: 10px;
+  gap: 12px;
   align-items: center;
-  height: $header-height;
-  padding: 0 16px;
+  height: 76px;
+  padding: 0 22px;
   overflow: hidden;
-  background-color: #16222e;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
 
-  &__icon {
-    flex-shrink: 0;
-    font-size: 22px;
-    color: #fff;
+  &__mark {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 30px;
+    border: 1px solid rgba(201, 169, 106, 0.65);
+    border-radius: 2px;
+    background: linear-gradient(135deg, rgba(201, 169, 106, 0.14), rgba(201, 169, 106, 0));
+    transform: rotate(45deg);
+
+    span {
+      width: 9px;
+      height: 9px;
+      background: #c9a96a;
+      border-radius: 1px;
+      box-shadow: 0 0 12px rgba(201, 169, 106, 0.5);
+      transform: rotate(-45deg);
+    }
   }
 
-  &__text {
+  &__brand {
+    overflow: hidden;
+    white-space: nowrap;
+  }
+
+  &__name {
     font-size: 15px;
     font-weight: 600;
-    color: #fff;
+    line-height: 1.2;
+    color: #f3f1ea;
+    letter-spacing: 3px;
     white-space: nowrap;
+  }
+
+  &__sub {
+    margin-top: 4px;
+    font-size: 8px;
+    color: #8f8b7f;
+    letter-spacing: 1.6px;
   }
 }
 
@@ -242,9 +276,10 @@ onBeforeUnmount(() => {
   align-items: center;
   justify-content: space-between;
   height: $header-height;
-  padding: 0 16px;
-  background-color: #fff;
-  border-bottom: 1px solid #e4e7ed;
+  padding: 0 24px;
+  background: rgba(255, 255, 255, 0.94);
+  border-bottom: 1px solid #e7e3d9;
+  backdrop-filter: blur(6px);
 
   &__left,
   &__right {
@@ -255,7 +290,7 @@ onBeforeUnmount(() => {
 
   &__collapse {
     font-size: 18px;
-    color: #5a5e66;
+    color: #646b73;
     cursor: pointer;
 
     &:hover {
@@ -290,17 +325,19 @@ onBeforeUnmount(() => {
     border-radius: 4px;
 
     &:hover {
-      background-color: #f5f7fa;
+      background-color: #f6f5f1;
     }
   }
 
   &__avatar {
-    background-color: $color-primary;
+    color: #e8d9b7;
+    background: linear-gradient(145deg, #2c3239, #1c2228);
+    border: 1px solid rgba(201, 169, 106, 0.35);
   }
 
   &__name {
     font-size: 14px;
-    color: #303133;
+    color: #1f242a;
   }
 }
 

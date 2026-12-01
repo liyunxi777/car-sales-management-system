@@ -1,33 +1,64 @@
 /**
- * 全局样式变量。
+ * 全局样式变量（设计 token）。
+ *
+ * 设计语言对齐参考项目 yangwang-crm：曜石黑（侧边栏 / 主按钮）+ 香槟金（品牌强调）
+ * + 米纸白（页面 / 卡片），营造高端、克制的黑金质感。
  *
  * 使用方式：在需要变量的组件 `<style lang="scss">` 内显式
  * `@use "@/assets/styles/variables.scss" as *;`
  * （未在 vite.config.js 里做 additionalData 全局注入，避免与显式 @use 重复加载报错）。
  */
 
-// 侧边菜单宽度（折叠时由组件内变量控制）
-$sidebar-width: 220px;
+// ---------- 曜石黑（深色系：侧边栏 / 主按钮 / 深色强调） ----------
+$obsidian: #171b21;
+$obsidian-2: #1e242b;
+$obsidian-3: #272e36;
+
+// ---------- 香槟金（品牌强调色） ----------
+$gold: #c9a96a;
+$gold-deep: #a6884a;
+$gold-soft: #efe3c8;
+
+// ---------- 米纸白（浅色系：页面背景 / 卡片） ----------
+$paper: #f6f5f1;
+$paper-2: #fbfaf7;
+$card: #ffffff;
+
+// ---------- 墨色（文字） ----------
+$ink: #1f242a;
+$ink-2: #4d545d;
+$muted: #8a9098;
+
+// ---------- 线条 ----------
+$line: #e7e3d9;
+$line-soft: #f0ede5;
+
+// ---------- 圆角 / 阴影 ----------
+$radius: 5px;
+$shadow: 0 2px 14px rgba(30, 32, 27, 0.045);
+
+// ---------- 布局 ----------
+$sidebar-width: 238px;
 $sidebar-collapsed-width: 64px;
+$header-height: 64px;
 
-// 顶栏高度
-$header-height: 56px;
+// ---------- 主题色（与 Element Plus CSS 变量覆盖保持一致） ----------
+// 主色用深金，兼具品牌感与文字对比度（白字可读）
+$color-primary: #a6884a;
+// 辅助色统一为低饱和、带灰调，贴合黑金质感的克制氛围
+$color-success: #7fb09a;
+$color-warning: #c9a96a;
+$color-danger: #b0726b;
+$color-info: #8a9098;
 
-// 主题色（与 Element Plus 默认主色一致，如需换肤改此处并同步 CSS 变量）
-$color-primary: #409eff;
-$color-success: #67c23a;
-$color-warning: #e6a23c;
-$color-danger: #f56c6c;
-$color-info: #909399;
+// ---------- 侧边栏配色（曜石黑） ----------
+$sidebar-bg: #171b21;
+$sidebar-hover-bg: rgba(255, 255, 255, 0.045);
+$sidebar-text: #b4bbc2;
+$sidebar-active-text: #f1e6cc;
 
-// 侧边栏配色（深色菜单）
-$sidebar-bg: #1f2d3d;
-$sidebar-hover-bg: #001528;
-$sidebar-text: #bfcbd9;
-$sidebar-active-text: #ffffff;
+// ---------- 页面背景（米纸白） ----------
+$page-bg: #f6f5f1;
 
-// 页面背景
-$page-bg: #f5f7fa;
-
-// 内容区内边距
-$content-padding: 16px;
+// ---------- 内容区内边距 ----------
+$content-padding: 28px 32px 48px;

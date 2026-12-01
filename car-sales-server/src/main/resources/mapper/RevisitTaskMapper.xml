@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.carsales.mapper.RevisitTaskMapper">
+
+    <resultMap id="TaskVoMap" type="com.carsales.vo.RevisitTaskVO">
+        <id column="id" property="id"/>
+        <result column="order_id" property="orderId"/>
+        <result column="customer_id" property="customerId"/>
+        <result column="sales_id" property="salesId"/>
+        <result column="status" property="status"/>
+        <result column="plan_visit_date" property="planVisitDate"/>
+        <result column="last_record_id" property="lastRecordId"/>
+        <result column="visit_count" property="visitCount"/>
+        <result column="close_time" property="closeTime"/>
+        <result column="close_by" property="closeBy"/>
+        <result column="order_no" property="orderNo"/>
+        <result column="customer_name" property="customerName"/>
+        <result column="customer_phone" property="customerPhone"/>
+        <result column="vin_code" property="vinCode"/>
+        <result column="model_name" property="modelName"/>
+        <result column="sales_name" property="salesName"/>
+        <result column="delivery_date" property="deliveryDate"/>
+    </resultMap>
+
+    <sql id="TaskColumns">
+        t.id, t.order_id, t.customer_id, t.sales_id, t.status, t.plan_visit_date,
+        t.last_record_id, t.visit_count, t.close_time, t.close_by,
+        o.order_no,
+        c.name AS customer_name,
+        c.phone AS customer_phone,
+        v.vin_code,
+        m.model_name,
+        s.name AS sales_name,
+        o.delivery_date
+    </sql>
+
+    <sql id="TaskJoin">
+        FROM t_revisit_task t
+        LEFT JOIN t_sales_order o ON t.order_id = o.id
+        LEFT JOIN t_customer c ON t.customer_id = c.id AND c.deleted = 0
+        LEFT JOIN t_vehicle v ON o.vehicle_id = v.id AND v.deleted = 0
+        LEFT JOIN t_vehicle_model m ON v.model_id = m.id AND m.deleted = 0
+        LEFT JOIN t_employee s ON t.sales_id = s.id
+        WHERE t.deleted = 0
+    </sql>
+
+    <select id="selectTaskPage" resultMap="TaskVoMap">
+        SELECT <include refid="TaskColumns"/>
+        <include refid="TaskJoin"/>
+        <if test="q.status != null">
+            AND t.status = #{q.status}
+        </if>
+        <if test="q.salesId != null">
+            AND t.sales_id = #{q.salesId}
+        </if>
+        <if test="q.planDateStart != null and q.planDateStart != ''">
+            AND t.plan_visit_date &gt;= #{q.planDateStart}
+        </if>
+        <if test="q.planDateEnd != null and q.planDateEnd != ''">
+            AND t.plan_visit_date &lt;= #{q.planDateEnd}
+        </if>
+        ORDER BY t.status ASC, t.plan_visit_date ASC, t.id DESC
+    </select>
+
+    <select id="selectTaskDetail" resultMap="TaskVoMap">
+        SELECT <include refid="TaskColumns"/>
+        <include refid="TaskJoin"/>
+          AND t.id = #{id}
+    </select>
+
+</mapper>

@@ -88,6 +88,7 @@ INSERT INTO `t_dict` (`dict_code`, `dict_name`, `column_name`, `value_type`, `ze
 ('AlertType',          '预警类型',           'stock_alert.alert_type',        'TINYINT', NULL,           '与 uk_model_type 唯一键配合'),
 ('AlertHandleStatus',  '预警处理状态',       'stock_alert.handle_status',     'TINYINT', 'IN_PROGRESS',  '进行中类，从 1 起；再次触发重置为未处理'),
 ('StockChangeReason',  '库存变动原因',       'stock_log.reason',              'TINYINT', NULL,           '写入库存变动日志 FR-4.5'),
+('VehicleStatus',      '车辆库存状态',       'vehicle.status',                'TINYINT', NULL,           '见需求 6.4：1 在库 2 已预定 3 已售 4 停售'),
 ('ReadStatus',         '是否已读',           'message.is_read',               'TINYINT', 'VALID_INVALID','注意列名不能叫 read（MySQL 保留字）'),
 ('ExportStatus',       '导出任务状态',       'export_task.status',            'TINYINT', 'IN_PROGRESS',  '进行中类，从 1 起');
 
@@ -187,6 +188,11 @@ INSERT INTO `t_dict_item` (`dict_code`, `value`, `name`, `sort_no`, `remark`) VA
 ('StockChangeReason', '6', '收款完成', 6, '已预定 → 已售'),
 ('StockChangeReason', '7', '手工停售', 7, '在库 → 停售/异常'),
 ('StockChangeReason', '8', '手工恢复', 8, '停售/异常 → 在库'),
+-- 车辆库存状态 VehicleStatus（需求 6.4）
+('VehicleStatus', '1', '在库',   1, '可售'),
+('VehicleStatus', '2', '已预定', 2, '待审核/已审核订单占用'),
+('VehicleStatus', '3', '已售',   3, '收款确认后置此状态'),
+('VehicleStatus', '4', '停售',   4, '停售/异常，不可售'),
 -- 是否已读 ReadStatus（有效/失效类）
 ('ReadStatus', '1', '已读', 1, NULL),
 ('ReadStatus', '0', '未读', 2, '顶部角标统计依据'),
@@ -267,6 +273,7 @@ SET FOREIGN_KEY_CHECKS = 1;
 --   AlertType         → AlertType(Integer)
 --   AlertHandleStatus → AlertHandleStatus(Integer)
 --   StockChangeReason → StockChangeReason(Integer)
+--   VehicleStatus     → VehicleStatus(Integer)
 --   ReadStatus        → ReadStatus(Integer)
 --   ExportStatus      → ExportStatus(Integer)
 --   EventType         → EventType(String)              @EnumValue

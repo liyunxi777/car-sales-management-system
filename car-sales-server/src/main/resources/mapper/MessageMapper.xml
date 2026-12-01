@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.carsales.mapper.MessageMapper">
+
+    <resultMap id="MessageVoMap" type="com.carsales.vo.MessageVO">
+        <result column="messageId" property="messageId"/>
+        <result column="event_type" property="eventType"/>
+        <result column="title" property="title"/>
+        <result column="content" property="content"/>
+        <result column="biz_type" property="bizType"/>
+        <result column="bizId" property="bizId"/>
+        <result column="is_read" property="isRead"/>
+        <result column="readTime" property="readTime"/>
+        <result column="pushTime" property="pushTime"/>
+    </resultMap>
+
+    <select id="selectMessagePage" resultMap="MessageVoMap">
+        SELECT CAST(m.id AS CHAR) AS messageId,
+               m.event_type, m.title, m.content, m.biz_type,
+               CAST(m.biz_id AS CHAR) AS bizId,
+               m.is_read,
+               DATE_FORMAT(m.read_time, '%Y-%m-%d %H:%i:%s') AS readTime,
+               DATE_FORMAT(m.push_time, '%Y-%m-%d %H:%i:%s') AS pushTime
+        FROM t_message m
+        WHERE m.deleted = 0
+          AND m.receiver_id = #{receiverId}
+        <if test="q.eventType != null and q.eventType != ''">
+            AND m.event_type = #{q.eventType}
+        </if>
+        <if test="q.isRead != null">
+            AND m.is_read = #{q.isRead}
+        </if>
+        ORDER BY m.push_time DESC, m.id DESC
+    </select>
+
+    <select id="selectUnreadCount" resultType="long">
+        SELECT COUNT(*)
+        FROM t_message
+        WHERE deleted = 0
+          AND receiver_id = #{receiverId}
+          AND is_read = 0
+    </select>
+
+</mapper>

@@ -13,44 +13,117 @@
       </div>
     </el-card>
 
-    <!-- 功能快捷入口 -->
-    <div class="dashboard__section-title">常用功能</div>
-    <div class="dashboard__grid">
-      <el-card
-        v-for="item in visibleEntries"
-        :key="item.title"
-        shadow="hover"
-        class="dashboard__entry"
-        @click="go(item.to)"
-      >
-        <div class="dashboard__entry-body">
-          <el-icon class="dashboard__entry-icon"><component :is="item.icon" /></el-icon>
-          <div>
-            <div class="dashboard__entry-title">{{ item.title }}</div>
-            <div class="dashboard__entry-desc text-muted">{{ item.desc }}</div>
-          </div>
-        </div>
-      </el-card>
-    </div>
+    <!-- 销售统计面板（ADMIN / FINANCE，与后端 @RequireRole 一致） -->
+    <template v-if="canViewSales">
+      <div class="search-bar">
+        <el-form inline @submit.prevent>
+          <el-form-item label="时间范围">
+            <el-date-picker
+              v-model="dateRange"
+              type="daterange"
+              value-format="YYYY-MM-DD"
+              range-separator="至"
+              start-placeholder="开始日期"
+              end-placeholder="结束日期"
+              style="width: 240px"
+            />
+          </el-form-item>
+          <el-form-item>
+            <el-button type="primary" :icon="Search" @click="loadData">查询</el-button>
+          </el-form-item>
+        </el-form>
+      </div>
 
-    <!-- 进度说明 -->
-    <el-card shadow="never" class="dashboard__note">
-      <template #header>
-        <span class="dashboard__note-title">系统进度说明</span>
-      </template>
-      <ul class="dashboard__note-list">
-        <li><el-tag type="success" size="small">已上线</el-tag> 登录认证、个人中心 / 修改密码</li>
-        <li>
-          <el-tag type="success" size="small">已上线</el-tag> 员工管理（新增 / 编辑 / 停用 / 调岗 /
-          重置密码）
-        </li>
-        <li><el-tag type="success" size="small">已上线</el-tag> 品牌车型（增删改查、启停用）</li>
-        <li>
-          <el-tag type="info" size="small">开发中</el-tag>
-          车辆档案、库存、客户、订单合同、回访、统计、消息中心
-        </li>
-      </ul>
-    </el-card>
+      <!-- 汇总卡片 -->
+      <div class="stat-cards">
+        <div class="stat-card">
+          <div class="stat-card__label">订单总数</div>
+          <div class="stat-card__value">{{ data.orderCount ?? 0 }}</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-card__label">已交车数</div>
+          <div class="stat-card__value">{{ data.deliveryCount ?? 0 }}</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-card__label">成交总额（元）</div>
+          <div class="stat-card__value">{{ data.dealAmount ?? '0.00' }}</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-card__label">定金总额（元）</div>
+          <div class="stat-card__value">{{ data.depositAmount ?? '0.00' }}</div>
+        </div>
+      </div>
+
+      <!-- 月度趋势折线图 -->
+      <div class="chart-card">
+        <div class="chart-card__title">月度销量趋势</div>
+        <div ref="trendRef" class="chart" style="height: 300px"></div>
+      </div>
+
+      <div class="chart-row">
+        <!-- 品牌销量柱状图 -->
+        <div class="chart-card chart-card--half">
+          <div class="chart-card__title">按品牌销量</div>
+          <div ref="brandRef" class="chart" style="height: 300px"></div>
+        </div>
+        <!-- 车型销量饼图 -->
+        <div class="chart-card chart-card--half">
+          <div class="chart-card__title">车型销量占比</div>
+          <div ref="modelRef" class="chart" style="height: 300px"></div>
+        </div>
+      </div>
+
+      <!-- 按销售顾问表格 -->
+      <div class="table-card" style="padding: 16px">
+        <div class="chart-card__title">按销售顾问</div>
+        <el-table :data="data.byStaff || []" border stripe>
+          <el-table-column prop="name" label="销售顾问" />
+          <el-table-column prop="value" label="销量" width="120" align="center" />
+          <el-table-column prop="amount" label="销售额（元）" width="160" align="right" />
+        </el-table>
+      </div>
+    </template>
+
+    <!-- 常用功能快捷入口（其余角色） -->
+    <template v-else>
+      <div class="dashboard__section-title">常用功能</div>
+      <div class="dashboard__grid">
+        <el-card
+          v-for="item in visibleEntries"
+          :key="item.title"
+          shadow="hover"
+          class="dashboard__entry"
+          @click="go(item.to)"
+        >
+          <div class="dashboard__entry-body">
+            <el-icon class="dashboard__entry-icon"><component :is="item.icon" /></el-icon>
+            <div>
+              <div class="dashboard__entry-title">{{ item.title }}</div>
+              <div class="dashboard__entry-desc text-muted">{{ item.desc }}</div>
+            </div>
+          </div>
+        </el-card>
+      </div>
+
+      <!-- 进度说明 -->
+      <el-card shadow="never" class="dashboard__note">
+        <template #header>
+          <span class="dashboard__note-title">系统进度说明</span>
+        </template>
+        <ul class="dashboard__note-list">
+          <li><el-tag type="success" size="small">已上线</el-tag> 登录认证、个人中心 / 修改密码</li>
+          <li>
+            <el-tag type="success" size="small">已上线</el-tag> 员工管理（新增 / 编辑 / 停用 / 调岗
+            / 重置密码）
+          </li>
+          <li><el-tag type="success" size="small">已上线</el-tag> 品牌车型（增删改查、启停用）</li>
+          <li>
+            <el-tag type="info" size="small">开发中</el-tag>
+            车辆档案、库存、客户、订单合同、回访、统计、消息中心
+          </li>
+        </ul>
+      </el-card>
+    </template>
   </div>
 </template>
 
@@ -58,19 +131,28 @@
 /**
  * 首页（登录后落点）。
  *
- * 仅做欢迎与快捷入口，不请求业务接口，避免后端模块尚未就绪时报错。
- * 入口卡片按当前角色过滤（userStore.hasRole），未实现模块不放入入口。
+ * 角色差异化展示：
+ * - ADMIN / FINANCE：欢迎区 + 销售统计面板（订单/交车/成交额/定金汇总 + 月度趋势、
+ *   品牌/车型/销售顾问维度），销售统计权限与后端 @RequireRole 一致，避免越权调用；
+ * - SALES / STOCK：欢迎区 + 常用功能快捷入口 + 进度说明（不请求统计接口）。
  */
-import { computed } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { Lock, User, UserFilled, Van } from '@element-plus/icons-vue'
+import { Lock, User, UserFilled, Van, Search } from '@element-plus/icons-vue'
+import * as echarts from 'echarts'
 import { useUserStore } from '@/store/user'
+import { getSalesStatistics } from '@/api/statistics'
 import { ROLE, ROLE_NAME } from '@/utils/constants'
 
 const router = useRouter()
 const userStore = useUserStore()
 
 const roleLabel = computed(() => ROLE_NAME[userStore.role] || userStore.role || '-')
+
+/** 是否展示销售统计（ADMIN / FINANCE） */
+const canViewSales = computed(() => userStore.hasRole([ROLE.ADMIN, ROLE.FINANCE]))
+
+// ---------- 快捷入口（非统计角色） ----------
 
 const entries = [
   {
@@ -102,6 +184,106 @@ const visibleEntries = computed(() => entries.filter(item => userStore.hasRole(i
 function go(to) {
   router.push(to)
 }
+
+// ---------- 销售统计（ADMIN / FINANCE） ----------
+
+const dateRange = ref([])
+const data = reactive({})
+const trendRef = ref(null)
+const brandRef = ref(null)
+const modelRef = ref(null)
+
+let trendChart = null
+let brandChart = null
+let modelChart = null
+
+function buildQuery() {
+  return {
+    startDate: dateRange.value?.[0] || '',
+    endDate: dateRange.value?.[1] || ''
+  }
+}
+
+async function loadData() {
+  const res = await getSalesStatistics(buildQuery())
+  Object.keys(data).forEach(k => delete data[k])
+  Object.assign(data, res?.data || {})
+  renderCharts()
+}
+
+function renderCharts() {
+  renderTrend()
+  renderBrand()
+  renderModel()
+}
+
+function renderTrend() {
+  if (!trendChart && trendRef.value) trendChart = echarts.init(trendRef.value)
+  if (!trendChart) return
+  const trend = data.monthlyTrend || []
+  trendChart.setOption({
+    tooltip: { trigger: 'axis' },
+    grid: { left: 40, right: 20, top: 30, bottom: 30 },
+    xAxis: { type: 'category', data: trend.map(i => i.name) },
+    yAxis: { type: 'value', minInterval: 1 },
+    series: [
+      {
+        name: '订单数',
+        type: 'line',
+        smooth: true,
+        data: trend.map(i => i.value),
+        areaStyle: { opacity: 0.15 }
+      }
+    ]
+  })
+}
+
+function renderBrand() {
+  if (!brandChart && brandRef.value) brandChart = echarts.init(brandRef.value)
+  if (!brandChart) return
+  const brand = data.byBrand || []
+  brandChart.setOption({
+    tooltip: { trigger: 'axis' },
+    grid: { left: 40, right: 20, top: 30, bottom: 40 },
+    xAxis: { type: 'category', data: brand.map(i => i.name), axisLabel: { rotate: 30 } },
+    yAxis: { type: 'value', minInterval: 1 },
+    series: [{ name: '销量', type: 'bar', data: brand.map(i => i.value), barMaxWidth: 40 }]
+  })
+}
+
+function renderModel() {
+  if (!modelChart && modelRef.value) modelChart = echarts.init(modelRef.value)
+  if (!modelChart) return
+  const model = data.byModel || []
+  modelChart.setOption({
+    tooltip: { trigger: 'item', formatter: '{b}: {c} ({d}%)' },
+    series: [
+      {
+        type: 'pie',
+        radius: ['40%', '65%'],
+        data: model.map(i => ({ name: i.name, value: i.value }))
+      }
+    ]
+  })
+}
+
+function onResize() {
+  trendChart?.resize()
+  brandChart?.resize()
+  modelChart?.resize()
+}
+
+onMounted(() => {
+  if (canViewSales.value) loadData()
+  window.addEventListener('resize', onResize)
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('resize', onResize)
+  trendChart?.dispose()
+  brandChart?.dispose()
+  modelChart?.dispose()
+})
 </script>
 
 <style scoped lang="scss">
@@ -196,5 +378,55 @@ function go(to) {
       }
     }
   }
+}
+
+// ---- 销售统计面板 ----
+
+.stat-cards {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.stat-card {
+  padding: 20px;
+  background-color: #fff;
+  border-radius: 8px;
+
+  &__label {
+    font-size: 13px;
+    color: #909399;
+  }
+
+  &__value {
+    margin-top: 8px;
+    font-size: 26px;
+    font-weight: 700;
+    color: #303133;
+  }
+}
+
+.chart-card {
+  padding: 16px;
+  margin-bottom: 16px;
+  background-color: #fff;
+  border-radius: 8px;
+
+  &__title {
+    margin-bottom: 12px;
+    font-size: 14px;
+    font-weight: 600;
+    color: #303133;
+  }
+
+  &--half {
+    width: calc(50% - 8px);
+  }
+}
+
+.chart-row {
+  display: flex;
+  gap: 16px;
 }
 </style>
