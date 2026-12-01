@@ -4,19 +4,39 @@
 
 > 需求文档见 [`docs/汽车销售管理系统-需求文档.md`](docs/汽车销售管理系统-需求文档.md)，接口契约见 [`docs/api/`](docs/api/)。
 
+## 界面预览
+
+界面采用黑金设计语言：曜石黑（侧边栏 / 主按钮）+ 香槟金（品牌强调）+ 米纸白（页面 / 卡片）。
+
+| 登录页 | 首页（数据面板） |
+| --- | --- |
+| ![登录页](docs/screenshots/login.png) | ![首页](docs/screenshots/dashboard.png) |
+
+| 销售订单 | 客户管理 |
+| --- | --- |
+| ![销售订单](docs/screenshots/order.png) | ![客户管理](docs/screenshots/customer.png) |
+
+| 车辆库存 | 客户统计 |
+| --- | --- |
+| ![车辆库存](docs/screenshots/vehicle.png) | ![客户统计](docs/screenshots/statistics-customer.png) |
+
+| 个人中心 |
+| --- |
+| ![个人中心](docs/screenshots/profile.png) |
+
 ## 功能特性
 
 | 模块 | 说明 |
 | --- | --- |
 | 登录与权限控制 | JWT 认证、四种角色权限矩阵、连续失败锁定、首次登录强制改密、滑动续签 |
 | 车辆信息档案 | 车辆档案维护、品牌/车型分类、VIN 唯一校验 |
-| 客户信息管理 | 客户档案、跟进记录、意向等级、数据归属（销售顾问仅本人） |
-| 车辆库存管理 | 新车入库、库存查询、库存预警（上下限阈值） |
-| 销售订单管理 | 订单状态机（草稿→待审核→已审核→已完成）、防一车多卖、订单审核、收款确认、交车登记 |
-| 购车合同 | 合同登记、核对、交付后锁定 |
-| 售后回访 | 回访任务、回访记录、满意度 |
-| 后台管理 | 员工管理、品牌车型分类、字典 |
-| 数据统计 | 销售/财务统计、库存统计、客户统计、报表导出 |
+| 客户信息管理 | 客户档案、跟进记录（独立页面）、意向等级、数据归属（销售顾问仅本人） |
+| 车辆库存管理 | 新车入库、库存查询、库存预警（按车型阈值） |
+| 销售订单管理 | 订单状态机（草稿→待审核→已审核→已完成→已交车）、防一车多卖、订单审核、收款确认、交车登记 |
+| 购车合同 | 合同登记、财务核对、交付后锁定 |
+| 售后回访 | 交车自动生成回访任务、回访登记、满意度评价、任务关闭 |
+| 后台管理 | 员工管理、品牌车型分类、编码字典 |
+| 数据统计 | 销售/库存/客户三维统计（ECharts 折线/柱状/饼图）、Excel 异步导出 |
 | 站内实时消息 | WebSocket 实时推送 + 消息落库 + 离线补偿 |
 
 ## 用户角色
@@ -37,16 +57,17 @@
 | 后端框架 | Spring Boot 2.7.18（JDK 17） |
 | 持久层 | MyBatis-Plus + MySQL 8.0（库名 `car_sales`） |
 | 认证鉴权 | JWT（jjwt 0.11.5）+ 自定义拦截器 + `@RequireRole`；BCrypt（`spring-security-crypto`） |
-| 接口风格 | RESTful API，统一响应体 `Result<T>`，状态流转用命令式 `POST` |
+| 接口风格 | RESTful API，统一响应体 `Result<T>`，状态流转用命令式 `POST /{id}/{action}` |
 | 前端 | Vue 3 + Element Plus + Vite + Pinia + vue-router + Axios + ECharts |
-| 实时消息 | Spring WebSocket（计划，依赖待补齐） |
-| 报表导出 | EasyExcel（计划，依赖待补齐） |
+| 实时消息 | Spring WebSocket（原生 WebSocketHandler + JWT 握手鉴权 + 心跳重连） |
+| 报表导出 | FastExcel（EasyExcel 官方继任者，异步任务 + 并发上限） |
+| 测试 | JUnit 5 + Mockito（订单状态机 / 金额 / 权限全覆盖，全量 101 项） |
 
 ## 项目结构
 
 ```
 end/
-├── docs/                         # 需求文档 + 接口契约（docs/api/）
+├── docs/                         # 需求文档 + 接口契约（docs/api/）+ 界面截图（docs/screenshots/）
 ├── sql/                          # 数据库脚本（按序执行）
 │   ├── schema.sql                # 1. 建表
 │   ├── dict.sql                  # 2. 编码字典
@@ -57,6 +78,7 @@ end/
 │       ├── config/               # 拦截器、跨域、MyBatis 等配置
 │       ├── annotation/           # @RequireRole 等自定义注解
 │       ├── interceptor/          # 登录/权限拦截器
+│       ├── websocket/            # WebSocket 配置、握手鉴权、推送服务
 │       ├── entity/ dto/ vo/      # 实体 / 入参 / 出参
 │       ├── mapper/ service/ controller/
 │       └── src/main/resources/
@@ -95,14 +117,10 @@ mysql -uroot -p car_sales < sql/init.sql     # 基础数据（幂等）
 ```bash
 cd car-sales-server
 # 数据库连接走环境变量 DB_USERNAME / DB_PASSWORD，默认 root
-mvn spring-boot:run
-```
-
-后端默认端口 `8080`（`application.yml`），本地开发可按需指定，例如：
-
-```bash
 mvn spring-boot:run -Dspring-boot.run.arguments="--server.port=18080"
 ```
+
+后端默认端口 `8080`（`application.yml`），本地开发推荐 `18080`（前端 `.env.development` 的 `VITE_PROXY_TARGET` 默认指向该端口）。
 
 ### 3. 启动前端
 
@@ -112,7 +130,7 @@ npm install
 npm run dev
 ```
 
-前端开发服务器默认 `http://localhost:5173`，通过 `vite.config.js` 将 `/api`、`/ws`、`/files` 代理到后端（目标在 `.env.development` 的 `VITE_PROXY_TARGET` 配置）。
+前端开发服务器默认 `http://localhost:5173`，通过 `vite.config.js` 将 `/api`、`/ws`、`/files` 代理到后端。
 
 ### 默认账号
 
@@ -130,21 +148,35 @@ npm run dev
 | 编码字典 | [`docs/api/02-编码字典-接口契约.md`](docs/api/02-编码字典-接口契约.md) |
 | 员工管理 | [`docs/api/03-员工管理-接口契约.md`](docs/api/03-员工管理-接口契约.md) |
 | 品牌车型分类 | [`docs/api/04-品牌车型分类-接口契约.md`](docs/api/04-品牌车型分类-接口契约.md) |
+| 车辆档案与库存 | [`docs/api/05-车辆档案与库存-接口契约.md`](docs/api/05-车辆档案与库存-接口契约.md) |
+| 客户管理 | [`docs/api/06-客户管理-接口契约.md`](docs/api/06-客户管理-接口契约.md) |
+| 销售订单 | [`docs/api/07-销售订单-接口契约.md`](docs/api/07-销售订单-接口契约.md) |
+| 合同管理 | [`docs/api/08-合同管理-接口契约.md`](docs/api/08-合同管理-接口契约.md) |
+| 售后回访 | [`docs/api/09-售后回访-接口契约.md`](docs/api/09-售后回访-接口契约.md) |
+| 数据统计 | [`docs/api/10-数据统计-接口契约.md`](docs/api/10-数据统计-接口契约.md) |
+| 站内消息 | [`docs/api/11-站内消息-接口契约.md`](docs/api/11-站内消息-接口契约.md) |
+| 异步导出 | [`docs/api/12-异步导出-接口契约.md`](docs/api/12-异步导出-接口契约.md) |
 
 ## 开发进度
 
 | 阶段 | 内容 | 状态 |
 | --- | --- | --- |
-| 一期 | 登录权限、员工管理、品牌车型分类、车辆档案、库存入库与预警 | 🚧 进行中 |
-| 二期 | 客户管理、跟进记录、销售订单全流程、合同登记 | ⬜ 未开始 |
-| 三期 | 售后回访、个人中心、数据统计与报表导出、站内实时消息 | ⬜ 未开始 |
+| 一期 | 登录权限、员工管理、品牌车型分类、车辆档案、库存入库与预警 | ✅ 已完成 |
+| 二期 | 客户管理、跟进记录、销售订单全流程、合同登记 | ✅ 已完成 |
+| 三期 | 售后回访、个人中心、数据统计与报表导出、站内实时消息 | ✅ 已完成 |
 
-**已完成（一期部分）**：
+**核心能力**：
 
-- ✅ 认证登录（登录 / 当前用户 / 修改密码 / 续签 / 退出，含锁定与强制改密）
-- ✅ 编码字典接口（`GET /api/dicts/{dictCode}`）
-- ✅ 员工管理（分页 / 详情 / 新增 / 改资料 / 停用 / 调岗 / 重置密码）
-- ✅ 品牌车型分类（品牌 / 车型 CRUD、启停用、库存预警阈值）
-- ✅ 前端：登录页、主布局、员工管理、品牌车型、个人中心（修改密码）、首页 Dashboard
+- ✅ 认证登录（登录 / 当前用户 / 修改密码 / 续签 / 退出，含失败锁定与强制改密）
+- ✅ 员工管理、品牌车型分类、编码字典
+- ✅ 车辆档案、新车入库、库存预警（按车型阈值）
+- ✅ 客户管理 + 跟进记录（数据归属隔离）
+- ✅ 销售订单状态机 + 防一车多卖 + 收款确认数据联动（车辆已售 / 客户已成交）
+- ✅ 购车合同登记与核对
+- ✅ 售后回访（交车自动生成任务 → 登记回访 → 满意度 → 关闭）
+- ✅ 数据统计（销售/库存/客户三维 + ECharts 图表 + Excel 异步导出）
+- ✅ 站内实时消息（WebSocket 推送 + 离线补偿）
+- ✅ 后端单测 101 项全绿（认证 16 / 品牌车型 24 / 员工 23 / 订单 36 / 骨架 2）
+- ✅ 黑金设计语言（登录页 / 主布局 / 全部业务页 / 图表主题统一）
 
 详细开发约定与业务红线见项目内的 `CLAUDE.md`。
