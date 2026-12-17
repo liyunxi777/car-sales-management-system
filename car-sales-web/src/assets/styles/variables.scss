@@ -51,6 +51,12 @@ $color-warning: #c9a96a;
 $color-danger: #b0726b;
 $color-info: #8a9098;
 
+// ---------- 文字安全色（小字/标签文字，白底对比度 ≥4.5:1） ----------
+// 低饱和语义色直接用于 12px 小字时对比度不足（规格 §1.2），需要强调时用这三个值
+$danger-text: #8d5b56;
+$warning-text: #7a5f2e;
+$success-text: #4f7a66;
+
 // ---------- 侧边栏配色（曜石黑） ----------
 $sidebar-bg: #171b21;
 $sidebar-hover-bg: rgba(255, 255, 255, 0.045);

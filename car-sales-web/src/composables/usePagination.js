@@ -11,7 +11,9 @@ import { ref, reactive } from 'vue'
  *
  * 说明：
  * - 后端 `PageResult` 结构为 `{ total, records, pageNum, pageSize }`，records 为空时是空数组；
- * - 请求失败时清空列表，错误提示已由 axios 拦截器统一处理；
+ * - 失败态见 `error`/`loaded`：首次失败清空列表，刷新失败保留上次数据并置 `error=true`，
+ *   页面据此区分「暂无数据」与「加载失败」（界面规格 §6.5）；
+ * - 错误提示已由 axios 拦截器统一处理；
  * - 删除最后一页的唯一一条记录后用 `reloadAfterRemove` 自动回退一页，避免停留空白页。
  */
 
@@ -26,6 +28,10 @@ const DEFAULT_PAGE = { pageNum: 1, pageSize: 10 }
 export function usePagination(fetcher, initialQuery = {}, config = {}) {
   const tableData = ref([])
   const loading = ref(false)
+  /** 最近一次请求是否失败（每次 load 开始时重置） */
+  const error = ref(false)
+  /** 是否至少成功加载过一次：用于区分「首次骨架」与「刷新遮罩」 */
+  const loaded = ref(false)
   const query = reactive({ ...initialQuery })
   const pagination = reactive({
     total: 0,
@@ -41,6 +47,7 @@ export function usePagination(fetcher, initialQuery = {}, config = {}) {
    */
   async function load(extraParams = {}) {
     loading.value = true
+    error.value = false
     try {
       const res = await fetcher({
         ...query,
@@ -51,11 +58,16 @@ export function usePagination(fetcher, initialQuery = {}, config = {}) {
       const data = res?.data || {}
       tableData.value = Array.isArray(data.records) ? data.records : []
       pagination.total = Number(data.total ?? 0)
+      loaded.value = true
       return data
     } catch {
-      tableData.value = []
-      pagination.total = 0
-      return { total: 0, records: [] }
+      // 首次失败清空；刷新失败保留旧数据，由页面提示「显示上次数据」
+      if (!loaded.value) {
+        tableData.value = []
+        pagination.total = 0
+      }
+      error.value = true
+      return { total: pagination.total, records: tableData.value }
     } finally {
       loading.value = false
     }
@@ -103,6 +115,8 @@ export function usePagination(fetcher, initialQuery = {}, config = {}) {
   return {
     tableData,
     loading,
+    error,
+    loaded,
     query,
     pagination,
     load,
