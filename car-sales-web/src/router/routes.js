@@ -162,8 +162,8 @@ export const layoutRoutes = [
             path: 'audit',
             name: 'OrderAudit',
             component: () => import('@/views/order/index.vue'),
-            // 订单审核为管理员专属（CLAUDE.md 1.4）
-            meta: { title: '订单审核', roles: [ROLE.ADMIN] }
+            // 订单审核为管理员专属（CLAUDE.md 1.4）；auditView 驱动同组件的审核视图（默认待审核）
+            meta: { title: '订单审核', roles: [ROLE.ADMIN], auditView: true }
           },
           {
             path: '/contract/list',

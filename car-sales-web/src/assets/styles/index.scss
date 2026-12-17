@@ -219,6 +219,11 @@ a {
   color: #b0726b;
 }
 
+// 下拉菜单中的危险操作项（el-dropdown 弹层挂到 body，需全局类）
+.dropdown-danger {
+  color: #8d5b56;
+}
+
 .text-success {
   color: #7fb09a;
 }
