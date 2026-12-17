@@ -91,6 +91,26 @@ export function compact(obj) {
 }
 
 /**
+ * 按白名单从路由 query 中取值，白名单外的参数一律忽略。
+ *
+ * 用于首页卡片 / 站内消息等深链落地：只接受页面明确支持的参数，
+ * 防止外部拼参改变页面行为。
+ * @param {object} source 路由 query 对象（route.query）
+ * @param {string[]} allowed 允许的参数名
+ * @returns {object} 仅含白名单内非空值的新对象
+ */
+export function pickQuery(source, allowed) {
+  const result = {}
+  allowed.forEach(key => {
+    const value = source?.[key]
+    if (value !== null && value !== undefined && value !== '') {
+      result[key] = Array.isArray(value) ? value[0] : value
+    }
+  })
+  return result
+}
+
+/**
  * 深拷贝（结构化克隆），用于表单初始值备份与重置。
  * @param {*} value
  * @returns {*}

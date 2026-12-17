@@ -54,7 +54,11 @@ export function getStockSummary() {
 
 /**
  * 库存预警分页列表。
- * @param {{handleStatus?: number, alertType?: number, pageNum: number, pageSize: number}} query
+ *
+ * `modelId` 用于消息落地（BizType.VEHICLE_MODEL → `/stock/alert?modelId=`）按车型筛选，
+ * 后端入参与本前端改动并行开发，前端按契约先透传；后端未支持时该参数会被忽略，不影响查询。
+ * @param {{handleStatus?: number, alertType?: number, modelId?: number, pageNum: number,
+ *          pageSize: number}} query
  * @returns {Promise} data 为 PageResult<StockAlertVO>
  */
 export function pageStockAlerts(query) {

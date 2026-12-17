@@ -9,12 +9,10 @@ import { ROLE } from '@/utils/constants'
  * - `roles`   允许访问的角色，**为空数组表示所有登录角色可访问**；
  * - `hidden`  不在侧边菜单展示（如详情页、个人中心）。
  *
- * 业务页面按里程碑分期落地（CLAUDE.md 1.5），未落地模块的 `component` 先指向
- * `NotImplemented` 占位组件，待对应后端接口就绪后换成真实页面即可，路由与菜单位置不变。
- * 「是否已开发」以 component 指向为准，不再另设标记，避免两处状态需手工同步。
+ * 业务页面均已落地（CLAUDE.md 1.5），「是否已开发」以 component 指向为唯一事实源；
+ * 后续新增模块若需占位页，可复用 `views/common/NotImplemented.vue`。
  */
 
-const NotImplemented = () => import('@/views/common/NotImplemented.vue')
 const FollowUp = () => import('@/views/customer/followUp.vue')
 const RevisitTask = () => import('@/views/revisit/task.vue')
 const RevisitRecord = () => import('@/views/revisit/record.vue')
@@ -109,8 +107,9 @@ export const layoutRoutes = [
           {
             path: ':id',
             name: 'CustomerDetail',
-            component: NotImplemented,
-            // 消息跳转目标（BizType.CUSTOMER → /customer/{id}）
+            // 与列表页共用组件：进入后自动打开对应客户详情抽屉（消息跳转目标
+            // BizType.CUSTOMER → /customer/{id}）
+            component: () => import('@/views/customer/index.vue'),
             meta: { title: '客户详情', roles: [], hidden: true }
           },
           {

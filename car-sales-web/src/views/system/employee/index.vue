@@ -274,7 +274,7 @@ import {
 } from '@/api/employee'
 import { usePagination } from '@/composables/usePagination'
 import { useDict } from '@/composables/useDict'
-import { confirmDanger, notify } from '@/utils/ui'
+import { confirmRun, notify } from '@/utils/ui'
 import { rules } from '@/utils/validate'
 import { deepClone } from '@/utils'
 import { DICT_CODE, ROLE } from '@/utils/constants'
@@ -395,20 +395,17 @@ async function submitForm() {
 async function toggleStatus(row) {
   const disabling = row.status === 1
   try {
-    await confirmDanger(
+    await confirmRun(
       disabling
         ? `确认停用「${row.name}（${row.account}）」？停用后该账号立即无法登录。`
         : `确认启用「${row.name}（${row.account}）」？`,
+      async () => {
+        await patchEmployee(row.id, { status: disabling ? 0 : 1 })
+        notify.success(disabling ? '已停用' : '已启用')
+        load()
+      },
       { title: disabling ? '停用员工' : '启用员工' }
     )
-  } catch {
-    return // 用户取消
-  }
-
-  try {
-    await patchEmployee(row.id, { status: disabling ? 0 : 1 })
-    notify.success(disabling ? '已停用' : '已启用')
-    load()
   } catch {
     // 拦截器已提示（如 1011 最后一名管理员）
   }
@@ -435,18 +432,14 @@ async function submitRole() {
   const targetRoleName =
     roleOptions.value.find(item => item.value === newRole.value)?.label || newRole.value
 
-  try {
-    await confirmDanger(
-      `确认将「${current.value.name}」的角色调整为「${targetRoleName}」？变更后其权限立即生效。`,
-      { title: '调整角色' }
-    )
-  } catch {
-    return
-  }
-
   submitting.value = true
   try {
-    await patchEmployee(current.value.id, { role: newRole.value })
+    const done = await confirmRun(
+      `确认将「${current.value.name}」的角色调整为「${targetRoleName}」？变更后其权限立即生效。`,
+      () => patchEmployee(current.value.id, { role: newRole.value }),
+      { title: '调整角色' }
+    )
+    if (!done) return
     notify.success('调岗成功')
     roleVisible.value = false
     load()
@@ -460,17 +453,18 @@ async function submitRole() {
 /** 重置密码：被重置者旧 token 立即失效 */
 async function resetPassword(row) {
   try {
-    await confirmDanger(
+    await confirmRun(
       `确认将「${row.name}（${row.account}）」的密码重置为初始密码？该员工当前的登录状态会立即失效，需重新登录。`,
+      async () => {
+        const res = await resetEmployeePassword(row.id)
+        showInitialPassword(
+          '密码已重置',
+          `「${row.name}」的新初始密码如下`,
+          res.data?.initialPassword
+        )
+      },
       { title: '重置密码' }
     )
-  } catch {
-    return
-  }
-
-  try {
-    const res = await resetEmployeePassword(row.id)
-    showInitialPassword('密码已重置', `「${row.name}」的新初始密码如下`, res.data?.initialPassword)
   } catch {
     // 拦截器已提示
   }

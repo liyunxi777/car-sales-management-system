@@ -266,130 +266,8 @@
       </template>
     </el-dialog>
 
-    <!-- 详情抽屉（客户信息 + 跟进记录） -->
-    <el-drawer v-model="drawerVisible" :title="`客户详情 - ${detail?.name || ''}`" size="480px">
-      <template v-if="detail">
-        <el-descriptions :column="1" border size="small">
-          <el-descriptions-item label="姓名">{{ detail.name }}</el-descriptions-item>
-          <el-descriptions-item label="性别">{{ detail.genderName || '-' }}</el-descriptions-item>
-          <el-descriptions-item label="手机号">{{ detail.phone }}</el-descriptions-item>
-          <el-descriptions-item label="意向车型">
-            {{ detail.intentBrandName || '' }} {{ detail.intentModelName || '未指定' }}
-          </el-descriptions-item>
-          <el-descriptions-item label="意向等级">
-            {{ detail.intentLevelName || detail.intentLevel }}
-          </el-descriptions-item>
-          <el-descriptions-item label="客户来源">{{
-            detail.sourceName || '-'
-          }}</el-descriptions-item>
-          <el-descriptions-item label="状态">{{
-            detail.statusName || detail.status
-          }}</el-descriptions-item>
-          <el-descriptions-item label="归属销售">{{
-            detail.salesName || '-'
-          }}</el-descriptions-item>
-          <el-descriptions-item label="下次跟进">{{
-            formatDate(detail.nextFollowTime, true)
-          }}</el-descriptions-item>
-          <el-descriptions-item label="创建时间">{{
-            formatDate(detail.createTime, true)
-          }}</el-descriptions-item>
-          <el-descriptions-item v-if="detail.remark" label="备注">{{
-            detail.remark
-          }}</el-descriptions-item>
-        </el-descriptions>
-
-        <!-- 跟进记录 -->
-        <div class="follow-section">
-          <div class="follow-section__header">
-            <span class="follow-section__title">跟进记录</span>
-            <el-button
-              v-permission="[ROLE.ADMIN, ROLE.SALES]"
-              type="primary"
-              size="small"
-              :icon="Plus"
-              @click="toggleFollowForm"
-            >
-              新增跟进
-            </el-button>
-          </div>
-
-          <el-form
-            v-if="followFormVisible"
-            ref="followFormRef"
-            :model="followForm"
-            :rules="followRules"
-            class="follow-form"
-            label-width="80px"
-          >
-            <el-form-item label="方式" prop="followWay">
-              <el-select v-model="followForm.followWay" placeholder="请选择" style="width: 100%">
-                <el-option
-                  v-for="item in followWayOptions"
-                  :key="item.value"
-                  :label="item.label"
-                  :value="Number(item.value)"
-                />
-              </el-select>
-            </el-form-item>
-            <el-form-item label="内容" prop="content">
-              <el-input
-                v-model="followForm.content"
-                type="textarea"
-                :rows="2"
-                maxlength="1000"
-                placeholder="跟进内容"
-              />
-            </el-form-item>
-            <el-form-item label="下次跟进" prop="nextFollowTime">
-              <el-date-picker
-                v-model="followNextDate"
-                type="date"
-                value-format="YYYY-MM-DD"
-                placeholder="选择日期"
-                style="width: 150px"
-              />
-              <el-time-picker
-                v-model="followNextTime"
-                value-format="HH:mm:ss"
-                placeholder="时分秒"
-                style="width: 130px; margin-left: 8px"
-              />
-            </el-form-item>
-            <el-form-item>
-              <el-button
-                type="primary"
-                size="small"
-                :loading="followSubmitting"
-                @click="submitFollow"
-              >
-                提交
-              </el-button>
-              <el-button size="small" @click="toggleFollowForm">取消</el-button>
-            </el-form-item>
-          </el-form>
-
-          <el-timeline v-if="followUps.length" class="follow-timeline">
-            <el-timeline-item
-              v-for="f in followUps"
-              :key="f.id"
-              :timestamp="formatDate(f.followTime, true)"
-              placement="top"
-            >
-              <div class="follow-item">
-                <el-tag size="small" type="info">{{ f.followWayName || f.followWay }}</el-tag>
-                <span class="follow-item__sales">{{ f.salesName || '' }}</span>
-              </div>
-              <div class="follow-item__content">{{ f.content }}</div>
-              <div v-if="f.nextFollowTime" class="follow-item__next text-muted">
-                下次跟进：{{ formatDate(f.nextFollowTime, true) }}
-              </div>
-            </el-timeline-item>
-          </el-timeline>
-          <el-empty v-else description="暂无跟进记录" :image-size="60" />
-        </div>
-      </template>
-    </el-drawer>
+    <!-- 详情抽屉（客户页与消息落地共用） -->
+    <CustomerDetailDrawer v-model="drawerVisible" :customer-id="activeCustomerId" />
 
     <!-- 转移归属弹窗 -->
     <el-dialog
@@ -424,24 +302,24 @@
  * 权限：查询四角色；新增/编辑/删除 ADMIN、SALES（本人）；转移仅 ADMIN；跟进查询/新增同上（后端双重校验）。
  */
 import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import { Plus, Refresh, Search } from '@element-plus/icons-vue'
 import {
   pageCustomers,
-  getCustomer,
   createCustomer,
   updateCustomer,
   deleteCustomer,
-  assignCustomer,
-  listFollowUps,
-  addFollowUp
+  assignCustomer
 } from '@/api/customer'
+import CustomerDetailDrawer from './components/CustomerDetailDrawer.vue'
 import { getBrandOptions, getModelOptions } from '@/api/brandModel'
 import { pageEmployees } from '@/api/employee'
 import { usePagination } from '@/composables/usePagination'
 import { useDict } from '@/composables/useDict'
-import { confirmDanger, notify } from '@/utils/ui'
+import { useSplitDateTime } from '@/composables/useSplitDateTime'
+import { confirmRun, notify } from '@/utils/ui'
 import { rules } from '@/utils/validate'
-import { deepClone, formatDate } from '@/utils'
+import { deepClone, formatDate, pickQuery } from '@/utils'
 import { useUserStore } from '@/store/user'
 import { DICT_CODE, ROLE } from '@/utils/constants'
 
@@ -449,7 +327,6 @@ const { options: genderOptions } = useDict(DICT_CODE.GENDER)
 const { options: levelOptions } = useDict(DICT_CODE.INTENT_LEVEL)
 const { options: sourceOptions } = useDict(DICT_CODE.CUSTOMER_SOURCE)
 const { options: statusOptions } = useDict(DICT_CODE.CUSTOMER_STATUS)
-const { options: followWayOptions } = useDict(DICT_CODE.FOLLOW_WAY)
 
 const userStore = useUserStore()
 const isAdmin = computed(() => userStore.role === ROLE.ADMIN)
@@ -470,7 +347,10 @@ const {
   intentLevel: '',
   status: '',
   source: '',
-  salesId: ''
+  salesId: '',
+  // 深链白名单参数（后端筛选参数待并行开发，先占位透传）
+  followDue: '',
+  modelId: ''
 })
 
 const brandOptions = ref([])
@@ -508,47 +388,16 @@ const formRules = {
   salesId: [rules.required('请选择归属销售', 'change')]
 }
 
-// 详情抽屉
+// 详情抽屉（公共组件，客户页与消息落地共用）
 const drawerVisible = ref(false)
-const detail = ref(null)
-const followUps = ref([])
-const followFormVisible = ref(false)
-const followSubmitting = ref(false)
-const followFormRef = ref(null)
-const followForm = reactive({ followWay: '', content: '', nextFollowTime: '' })
-const followRules = {
-  followWay: [rules.required('请选择跟进方式', 'change')],
-  content: [rules.required('请输入跟进内容')]
-}
+const activeCustomerId = ref('')
 
-/**
- * 下次跟进时间拆成「日期 + 时分秒」两个下拉控件（el-date-picker / el-time-picker），
- * 选择结果自动拼回 nextFollowTime（YYYY-MM-DD HH:mm:ss），提交逻辑不变。
- */
-function useSplitDateTime(source, key) {
-  const date = ref('')
-  const time = ref('')
-  watch([date, time], ([d, t]) => {
-    source[key] = d ? `${d} ${t || '00:00:00'}` : ''
-  })
-  const sync = () => {
-    const v = source[key] || ''
-    date.value = v ? v.slice(0, 10) : ''
-    time.value = v ? v.slice(11, 19) || '00:00:00' : ''
-  }
-  return { date, time, sync }
-}
-
+// 下次跟进时间拆成「日期 + 时分秒」两个控件（组合式函数，抽屉内同样复用）
 const {
   date: nextDate,
   time: nextTime,
   sync: syncNextSplit
 } = useSplitDateTime(form, 'nextFollowTime')
-const {
-  date: followNextDate,
-  time: followNextTime,
-  sync: syncFollowSplit
-} = useSplitDateTime(followForm, 'nextFollowTime')
 
 // 转移归属
 const assignVisible = ref(false)
@@ -646,59 +495,24 @@ async function submitForm() {
 
 async function remove(row) {
   try {
-    await confirmDanger(`确认删除客户「${row.name}」？`, { title: '删除客户' })
-  } catch {
-    return
-  }
-  try {
-    await deleteCustomer(row.id)
-    notify.success('删除成功')
-    reloadAfterRemove()
+    await confirmRun(
+      `确认删除客户「${row.name}」？`,
+      async () => {
+        await deleteCustomer(row.id)
+        notify.success('删除成功')
+        reloadAfterRemove()
+      },
+      { title: '删除客户' }
+    )
   } catch {
     // 拦截器已提示（如 4013 已关联订单不可删）
   }
 }
 
-async function openView(row) {
+function openView(row) {
+  // 先设目标客户再打开抽屉，避免抽屉按上一个客户重复加载
+  activeCustomerId.value = row.id
   drawerVisible.value = true
-  followFormVisible.value = false
-  await loadDetail(row.id)
-}
-
-async function loadDetail(id) {
-  const res = await getCustomer(id)
-  detail.value = res?.data || null
-  await loadFollowUps(id)
-}
-
-async function loadFollowUps(customerId) {
-  const res = await listFollowUps(customerId)
-  followUps.value = res?.data || []
-}
-
-function toggleFollowForm() {
-  followFormVisible.value = !followFormVisible.value
-  if (followFormVisible.value) {
-    Object.assign(followForm, { followWay: '', content: '', nextFollowTime: '' })
-    syncFollowSplit()
-  }
-}
-
-async function submitFollow() {
-  const valid = await followFormRef.value.validate().catch(() => false)
-  if (!valid) return
-
-  followSubmitting.value = true
-  try {
-    await addFollowUp(detail.value.id, followForm)
-    notify.success('跟进已登记')
-    toggleFollowForm()
-    await loadDetail(detail.value.id)
-  } catch {
-    // 拦截器已提示
-  } finally {
-    followSubmitting.value = false
-  }
 }
 
 function openAssign(row) {
@@ -726,63 +540,66 @@ async function submitAssign() {
   }
 }
 
+// ---------------- 深链参数：route.query 白名单 + /customer/:id 直达 ----------------
+const route = useRoute()
+
+/**
+ * 首页卡片 / 消息落地使用的 query 白名单，白名单外的参数一律忽略。
+ * `followDue`（跟进逾期筛选）、`modelId`（意向车型）的后端筛选参数与本轮改动并行开发，
+ * 前端先把参数灌入查询条件并透传，后端就绪后无需再改页面。
+ */
+const ROUTE_QUERY_WHITELIST = ['status', 'followDue', 'modelId', 'customerId']
+
+/** 客户状态合法值（1 跟进中 / 2 已成交 / 3 已流失） */
+const CUSTOMER_STATUS = [1, 2, 3]
+
+/** 把白名单参数灌入查询条件（非法值按未传处理） */
+function applyRouteQuery() {
+  const params = pickQuery(route.query, ROUTE_QUERY_WHITELIST)
+  if (params.status !== undefined) {
+    const status = Number(params.status)
+    query.status = CUSTOMER_STATUS.includes(status) ? status : ''
+  }
+  if (params.followDue !== undefined) query.followDue = params.followDue
+  if (params.modelId !== undefined) query.modelId = params.modelId
+}
+
+/**
+ * 消息落地：/customer/:id（路由参数）或 ?customerId=（白名单）进入时自动打开对应客户详情。
+ * 越权由抽屉内提示 + 拦截器统一弹错，不跳空白页。
+ */
+function syncRouteTarget() {
+  const id = route.params.id || pickQuery(route.query, ['customerId']).customerId
+  if (!id) return
+  activeCustomerId.value = id
+  drawerVisible.value = true
+}
+
 onMounted(() => {
+  applyRouteQuery()
+  syncRouteTarget()
   load()
   loadBrands()
   loadSales()
 })
+
+// 同一页面内再次点击首页卡片/消息（仅 query 变化，组件不重建）时重新筛选
+watch(
+  () => route.query,
+  () => {
+    applyRouteQuery()
+    syncRouteTarget()
+    pagination.pageNum = 1
+    load()
+  }
+)
+
+watch(
+  () => route.params.id,
+  () => syncRouteTarget()
+)
 </script>
 
 <style scoped lang="scss">
-.follow-section {
-  margin-top: 20px;
-
-  &__header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 12px;
-  }
-
-  &__title {
-    font-size: 14px;
-    font-weight: 600;
-    color: #303133;
-  }
-}
-
-.follow-form {
-  padding: 12px;
-  margin-bottom: 12px;
-  background-color: #f5f7fa;
-  border-radius: 4px;
-}
-
-.follow-timeline {
-  padding-left: 4px;
-}
-
-.follow-item {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-
-  &__sales {
-    font-size: 12px;
-    color: #909399;
-  }
-
-  &__content {
-    margin-top: 4px;
-    font-size: 13px;
-    line-height: 1.6;
-    color: #303133;
-    white-space: pre-wrap;
-  }
-
-  &__next {
-    margin-top: 4px;
-    font-size: 12px;
-  }
-}
+/* 详情抽屉内的跟进区样式已随组件迁至 components/CustomerDetailDrawer.vue */
 </style>
