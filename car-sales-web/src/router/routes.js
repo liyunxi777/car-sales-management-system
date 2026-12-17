@@ -73,18 +73,12 @@ export const layoutRoutes = [
             meta: { title: '车辆档案', roles: [] }
           },
           {
-            path: 'stock-in',
-            name: 'VehicleStockIn',
-            component: () => import('@/views/vehicle/index.vue'),
-            // 新车入库：仅 ADMIN 与 STOCK（FR-5.9 / 4.4）
-            meta: { title: '新车入库', roles: [ROLE.ADMIN, ROLE.STOCK] }
-          },
-          {
             path: 'stock',
             name: 'StockOverview',
             component: () => import('@/views/vehicle/index.vue'),
-            // 库存查询：四角色均可查
-            meta: { title: '库存查询', roles: [] }
+            // 库存查询（FR-4.2）：同组件的查询视图——默认筛「在库」、突出在库汇总、只读
+            // （「新车入库」FR-4.1 不设独立菜单：录入档案即入库，入口为列表页「新增入库」按钮）
+            meta: { title: '库存查询', roles: [], stockView: true }
           },
           {
             // 绝对路径：与 sql/dict.sql 中 BizType.VEHICLE_MODEL 的跳转目标

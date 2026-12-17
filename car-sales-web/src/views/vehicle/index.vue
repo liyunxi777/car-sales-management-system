@@ -1,9 +1,18 @@
 <template>
   <div class="page-container">
-    <!-- 库存汇总 -->
-    <div v-if="stockSummary.length" class="summary-bar">
+    <!-- 库存汇总（库存查询视图突出展示，FR-4.2） -->
+    <div
+      v-if="stockSummary.length"
+      class="summary-bar"
+      :class="{ 'summary-bar--stock': isStockView }"
+    >
       <span class="summary-bar__title">在库汇总</span>
-      <el-tag v-for="item in stockSummary" :key="item.modelId" type="info" class="summary-bar__tag">
+      <el-tag
+        v-for="item in stockSummary"
+        :key="item.modelId"
+        :type="isStockView ? 'warning' : 'info'"
+        class="summary-bar__tag"
+      >
         {{ item.brandName }} {{ item.modelName }}：{{ item.inStockCount }} 辆
       </el-tag>
     </div>
@@ -67,8 +76,8 @@
       </el-form>
     </div>
 
-    <!-- 操作按钮区 -->
-    <div class="table-toolbar">
+    <!-- 操作按钮区（库存查询视图为只读，不提供入库/编辑/删除） -->
+    <div v-if="!isStockView" class="table-toolbar">
       <el-button
         v-permission="[ROLE.ADMIN, ROLE.STOCK]"
         type="primary"
@@ -108,11 +117,12 @@
         <el-table-column label="入库日期" width="110">
           <template #default="{ row }">{{ formatDate(row.inboundDate) }}</template>
         </el-table-column>
-        <el-table-column label="操作" width="150" fixed="right">
+        <el-table-column label="操作" :width="isStockView ? 80 : 150" fixed="right">
           <template #default="{ row }">
             <div class="action-col">
               <el-button link type="primary" @click="openView(row)">详情</el-button>
               <el-button
+                v-if="!isStockView"
                 v-permission="[ROLE.ADMIN, ROLE.STOCK]"
                 link
                 type="primary"
@@ -121,6 +131,7 @@
                 编辑
               </el-button>
               <el-button
+                v-if="!isStockView"
                 v-permission="[ROLE.ADMIN]"
                 link
                 type="danger"
@@ -271,10 +282,14 @@
 
 <script setup>
 /**
- * 车辆档案页（需求 5.2 / 5.4，FR-2.x / FR-4.x）。
+ * 车辆档案 / 库存查询 双视图页（需求 5.2 / 5.4，FR-2.x / FR-4.x）。
+ * - 车辆档案（/vehicle/list）：全量车辆 + 新增入库/编辑/删除；
+ * - 库存查询（/vehicle/stock，meta.stockView）：默认筛「在库」、突出在库汇总、只读（仅详情）；
+ * - 两路由共用本组件；「新车入库」不设独立菜单（录入档案即入库，FR-4.1）。
  * 权限：查询四角色；新增/编辑 ADMIN、STOCK；删除 ADMIN（后端双重校验）。
  */
 import { computed, onMounted, reactive, ref } from 'vue'
+import { useRoute } from 'vue-router'
 import { Plus, Refresh, Search } from '@element-plus/icons-vue'
 import {
   pageVehicles,
@@ -291,6 +306,14 @@ import { rules } from '@/utils/validate'
 import { deepClone, formatDate, formatMoney } from '@/utils'
 import { DICT_CODE, ROLE } from '@/utils/constants'
 
+const route = useRoute()
+
+/**
+ * 库存查询视图（路由 meta.stockView）：默认筛「在库」、突出汇总、只读（仅详情）。
+ * 车辆档案视图：全量车辆 + 入库/编辑/删除。两路由共用本组件（FR-4.2 与 FR-2.x）。
+ */
+const isStockView = computed(() => route.meta.stockView === true)
+
 const { options: statusOptions } = useDict(DICT_CODE.VEHICLE_STATUS)
 const { options: fuelOptions } = useDict(DICT_CODE.FUEL_TYPE)
 const { options: gearboxOptions } = useDict(DICT_CODE.GEARBOX_TYPE)
@@ -306,7 +329,12 @@ const {
   handlePageChange,
   handleSizeChange,
   reloadAfterRemove
-} = usePagination(pageVehicles, { brandId: '', modelId: '', status: '', vinCode: '' })
+} = usePagination(pageVehicles, {
+  brandId: '',
+  modelId: '',
+  status: isStockView.value ? 1 : '', // 库存查询默认「在库」（VehicleStatus 1）
+  vinCode: ''
+})
 
 const stockSummary = ref([])
 const brandOptions = ref([])
@@ -497,6 +525,23 @@ onMounted(() => {
   margin-bottom: 12px;
   background-color: #fff;
   border-radius: 4px;
+
+  /* 库存查询视图：汇总条突出展示（FR-4.2 各车型在库数量汇总） */
+  &--stock {
+    padding: 16px;
+    border: 1px solid #e7e3d9;
+    background: linear-gradient(180deg, #fdfcf9, #fff);
+
+    .summary-bar__title {
+      font-size: 14px;
+      color: #1f242a;
+    }
+
+    .summary-bar__tag {
+      font-size: 13px;
+      font-weight: 600;
+    }
+  }
 
   &__title {
     font-size: 13px;
