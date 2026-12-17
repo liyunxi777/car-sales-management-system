@@ -216,7 +216,8 @@ a {
 }
 
 .text-danger {
-  color: #b0726b;
+  // 危险色 #b0726b 用于 12px 小字时对比度不足，文字统一用更深的安全色
+  color: $danger-text;
 }
 
 // 下拉菜单中的危险操作项（el-dropdown 弹层挂到 body，需全局类）
@@ -225,7 +226,74 @@ a {
 }
 
 .text-success {
-  color: #7fb09a;
+  color: $success-text;
+}
+
+/* ---------- 状态区块（空态 / 错误态共用） ---------- */
+.state-block {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 220px;
+  padding: 32px 16px;
+  text-align: center;
+
+  &__icon {
+    margin-bottom: 10px;
+    font-size: 28px;
+    color: $muted;
+  }
+
+  &__title {
+    font-size: 14px;
+    font-weight: 600;
+    color: $ink;
+  }
+
+  &__desc {
+    margin-top: 6px;
+    font-size: 12px;
+    color: $ink-2;
+  }
+
+  &__actions {
+    display: flex;
+    gap: 8px;
+    margin-top: 14px;
+  }
+}
+
+/* ---------- 筛选范围提示（逾期 / 今日待跟进） ---------- */
+.scope-hint {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 8px 12px;
+  margin: -6px 0 14px;
+  font-size: 12px;
+  color: $ink-2;
+  background-color: #fbfaf7;
+  border: 1px solid $line;
+  border-left: 3px solid $gold-deep;
+  border-radius: $radius;
+
+  &__spacer {
+    margin-left: auto;
+  }
+}
+
+/* ---------- 跟进逾期 / 今日标签（表格与抽屉共用） ---------- */
+.tag-overdue {
+  --el-tag-text-color: #{$danger-text};
+  --el-tag-bg-color: #f5ecea;
+  --el-tag-border-color: #e7d5d2;
+}
+
+.tag-today {
+  --el-tag-text-color: #{$warning-text};
+  --el-tag-bg-color: #f8f3e8;
+  --el-tag-border-color: #e9dfc3;
 }
 
 // 表格内多行省略
