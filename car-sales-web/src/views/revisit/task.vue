@@ -247,7 +247,7 @@ import { CircleCheck, Plus, Refresh, Search } from '@element-plus/icons-vue'
 import { pageRevisitTasks, getRevisitTask, addRevisitRecord, closeRevisitTask } from '@/api/revisit'
 import { usePagination } from '@/composables/usePagination'
 import { useDict } from '@/composables/useDict'
-import { confirmDanger, notify } from '@/utils/ui'
+import { confirmRun, notify } from '@/utils/ui'
 import { rules } from '@/utils/validate'
 import { deepClone, formatDate } from '@/utils'
 import { DICT_CODE, ROLE } from '@/utils/constants'
@@ -352,15 +352,16 @@ async function submitRecord() {
 
 async function doCloseTask() {
   try {
-    await confirmDanger('确认关闭该回访任务？关闭后不可再登记回访。', { title: '关闭任务' })
-  } catch {
-    return
-  }
-  try {
-    await closeRevisitTask(detail.value.id)
-    notify.success('任务已关闭')
-    drawerVisible.value = false
-    load()
+    await confirmRun(
+      '确认关闭该回访任务？关闭后不可再登记回访。',
+      async () => {
+        await closeRevisitTask(detail.value.id)
+        notify.success('任务已关闭')
+        drawerVisible.value = false
+        load()
+      },
+      { title: '关闭任务' }
+    )
   } catch {
     // 拦截器已提示
   }

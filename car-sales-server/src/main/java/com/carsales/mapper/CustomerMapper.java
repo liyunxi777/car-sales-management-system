@@ -8,6 +8,8 @@ import com.carsales.entity.Customer;
 import com.carsales.vo.CustomerVO;
 import org.apache.ibatis.annotations.Param;
 
+import java.time.LocalDateTime;
+
 /**
  * 客户 Mapper。分页/详情带品牌名、车型名、销售名，走 XML 复杂查询。
  */
@@ -15,8 +17,15 @@ public interface CustomerMapper extends BaseMapper<Customer> {
 
     /**
      * 分页查询客户，LEFT JOIN 品牌/车型/员工带出名称。
+     *
+     * <p>{@code followStart}/{@code followEnd} 由 Service 按 Asia/Shanghai 的「今日」计算后传入，
+     * 采用左闭右开区间；OVERDUE 只有上界（{@code followStart = null}）。
+     * 时间边界放在 Java 侧计算，避免依赖数据库会话时区。</p>
      */
-    IPage<CustomerVO> selectCustomerPage(Page<?> page, @Param("q") CustomerQuery q);
+    IPage<CustomerVO> selectCustomerPage(Page<?> page,
+                                         @Param("q") CustomerQuery q,
+                                         @Param("followStart") LocalDateTime followStart,
+                                         @Param("followEnd") LocalDateTime followEnd);
 
     /**
      * 客户详情（带品牌名/车型名/销售名）。

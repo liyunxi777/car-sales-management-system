@@ -17,4 +17,7 @@ public class StockAlertQuery extends PageQuery {
 
     /** 预警类型编码：1 低于下限、2 高于上限 */
     private Integer alertType;
+
+    /** 车型 ID（精确；首页/车型维度下钻用） */
+    private Long modelId;
 }

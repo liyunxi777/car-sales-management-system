@@ -35,7 +35,9 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.util.List;
@@ -65,14 +67,25 @@ public class CustomerServiceImpl extends ServiceImpl<CustomerMapper, Customer> i
 
     @Override
     public PageResult<CustomerVO> pageQuery(CustomerQuery query) {
+        // 跟进到期筛选先校验（非法值直接 3001，不能静默退化为全量查询）
+        String followDue = normalizeFollowDue(query.getFollowDue());
+        query.setFollowDue(followDue);
+
+        // 今日待跟进/已逾期只针对「跟进中」客户（FR-3.6）：
+        // 强制 status=1 同时排除已成交/已流失，前端传入的 status 被覆盖
+        if (followDue != null) {
+            query.setStatus(CustomerStatus.FOLLOWING.getCode());
+        }
+
         // SALES 数据范围：仅本人客户（FR-3.4），前端传入的 salesId 无效
         LoginUser user = UserContext.require();
         if (user.getRole() == Role.SALES) {
             query.setSalesId(user.getId());
         }
 
+        FollowDueRange range = resolveFollowDueRange(followDue);
         IPage<CustomerVO> page = baseMapper.selectCustomerPage(
-                Page.of(query.getPageNum(), query.getPageSize()), query);
+                Page.of(query.getPageNum(), query.getPageSize()), query, range.getStart(), range.getEnd());
         page.getRecords().forEach(this::enrichCustomer);
         return PageResult.of(page.getTotal(), page.getRecords(), page.getCurrent(), page.getSize());
     }
@@ -263,6 +276,75 @@ public class CustomerServiceImpl extends ServiceImpl<CustomerMapper, Customer> i
 
     private static final DateTimeFormatter DATETIME_FORMATTER =
             DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
+
+    /** 业务时区固定 Asia/Shanghai：避免服务器/数据库时区漂移导致「今日」口径不一致 */
+    private static final ZoneId ZONE_SHANGHAI = ZoneId.of("Asia/Shanghai");
+
+    /**
+     * 校验并规范化 followDue：空返回 null；仅接受 TODAY / OVERDUE，其余抛 3001。
+     */
+    private String normalizeFollowDue(String value) {
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+        String normalized = value.trim();
+        if (FOLLOW_DUE_TODAY.equals(normalized) || FOLLOW_DUE_OVERDUE.equals(normalized)) {
+            return normalized;
+        }
+        throw new BizException(ResultCode.PARAM_INVALID,
+                "非法的跟进到期筛选：" + value + "（仅支持 TODAY / OVERDUE）");
+    }
+
+    /** 按业务时区的「今日」计算跟进到期区间 */
+    static FollowDueRange resolveFollowDueRange(String followDue) {
+        return resolveFollowDueRange(followDue, LocalDate.now(ZONE_SHANGHAI));
+    }
+
+    /**
+     * 按指定基准日计算跟进到期区间（左闭右开，便于单测固定日期验证边界）：
+     * <ul>
+     *   <li>TODAY：[今日 00:00:00, 明日 00:00:00)；</li>
+     *   <li>OVERDUE：(-∞, 今日 00:00:00)，即只有上界、不含今日 00:00:00；</li>
+     *   <li>空/其它：不限（理论上其它值已被 {@link #normalizeFollowDue} 拦截）。</li>
+     * </ul>
+     */
+    static FollowDueRange resolveFollowDueRange(String followDue, LocalDate today) {
+        if (FOLLOW_DUE_TODAY.equals(followDue)) {
+            return new FollowDueRange(today.atStartOfDay(), today.plusDays(1).atStartOfDay());
+        }
+        if (FOLLOW_DUE_OVERDUE.equals(followDue)) {
+            return new FollowDueRange(null, today.atStartOfDay());
+        }
+        return new FollowDueRange(null, null);
+    }
+
+    /** 跟进到期时间区间（左闭右开；start 为 null 表示无下界） */
+    static final class FollowDueRange {
+
+        private final LocalDateTime start;
+        private final LocalDateTime end;
+
+        FollowDueRange(LocalDateTime start, LocalDateTime end) {
+            this.start = start;
+            this.end = end;
+        }
+
+        LocalDateTime getStart() {
+            return start;
+        }
+
+        LocalDateTime getEnd() {
+            return end;
+        }
+
+        /** 判断某时刻是否落在区间内（供单测覆盖边界归属） */
+        boolean contains(LocalDateTime time) {
+            if (start != null && time.isBefore(start)) {
+                return false;
+            }
+            return end == null || time.isBefore(end);
+        }
+    }
 
     /**
      * 解析时间字符串（yyyy-MM-dd HH:mm:ss），空值返回 null，格式错误抛参数错误。
