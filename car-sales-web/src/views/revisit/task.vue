@@ -1,5 +1,8 @@
 <template>
   <div class="page-container">
+    <!-- 消息跳转落地：/revisit/task/:id 复用「来自消息」提示条（界面规格 §7.5） -->
+    <FromMsgBar />
+
     <!-- 搜索区 -->
     <div class="search-bar">
       <div class="search-field">
@@ -266,6 +269,7 @@ import { rules } from '@/utils/validate'
 import { deepClone, formatDate } from '@/utils'
 import { DICT_CODE, ROLE } from '@/utils/constants'
 import ListState from '@/components/ListState.vue'
+import FromMsgBar from '@/components/FromMsgBar.vue'
 
 const { options: statusOptions } = useDict(DICT_CODE.VISIT_TASK_STATUS)
 const { options: visitTypeOptions } = useDict(DICT_CODE.VISIT_TYPE)

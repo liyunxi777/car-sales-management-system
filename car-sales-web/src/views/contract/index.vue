@@ -1,5 +1,8 @@
 <template>
   <div class="page-container">
+    <!-- 消息跳转落地：/contract/:id 复用「来自消息」提示条（界面规格 §7.5） -->
+    <FromMsgBar />
+
     <!-- 搜索区 -->
     <div class="search-bar">
       <el-input
@@ -216,6 +219,7 @@ import { ref, reactive, computed, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { usePagination } from '@/composables/usePagination'
 import { useDict } from '@/composables/useDict'
+import FromMsgBar from '@/components/FromMsgBar.vue'
 import { useUserStore } from '@/store/user'
 import { confirmRun, notify } from '@/utils/ui'
 import { formatMoney, formatDate } from '@/utils'

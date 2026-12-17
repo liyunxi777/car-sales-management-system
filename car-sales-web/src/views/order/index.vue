@@ -1,5 +1,8 @@
 <template>
   <div class="page-container">
+    <!-- 消息跳转落地：/order/:id 复用「来自消息」提示条（界面规格 §7.5） -->
+    <FromMsgBar />
+
     <!-- 客户开单预填提示（客户详情「为客户开单」/ 首页快捷入口，界面规格 §3.4） -->
     <el-alert
       v-if="prefillAlertTitle"
@@ -602,6 +605,7 @@ import { ElMessageBox } from 'element-plus'
 import { ArrowDown, CopyDocument, Plus, Refresh, Search } from '@element-plus/icons-vue'
 import { usePagination } from '@/composables/usePagination'
 import { useDict } from '@/composables/useDict'
+import FromMsgBar from '@/components/FromMsgBar.vue'
 import { useUserStore } from '@/store/user'
 import { confirmDanger, notify } from '@/utils/ui'
 import { formatMoney, formatDate } from '@/utils'
