@@ -275,14 +275,14 @@
 </template>
 
 <script setup>
-import { ref, reactive, computed, onMounted } from 'vue'
+import { ref, reactive, computed, onMounted, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElMessageBox } from 'element-plus'
 import { usePagination } from '@/composables/usePagination'
 import { useDict } from '@/composables/useDict'
 import { useUserStore } from '@/store/user'
-import { confirmDanger, notify } from '@/utils/ui'
-import { formatMoney, formatDate } from '@/utils'
+import { confirmRun, notify } from '@/utils/ui'
+import { formatMoney, formatDate, pickQuery } from '@/utils'
 import { DICT_CODE } from '@/utils/constants'
 import {
   pageOrders,
@@ -413,8 +413,10 @@ async function refreshDetail() {
 }
 
 async function doSubmit(row) {
-  await confirmDanger(`确认提交订单 ${row.orderNo} 审核？提交后将占用车辆。`)
-  await submitOrder(row.id)
+  const done = await confirmRun(`确认提交订单 ${row.orderNo} 审核？提交后将占用车辆。`, () =>
+    submitOrder(row.id)
+  )
+  if (!done) return
   notify.success('已提交审核')
   await doSearch()
   if (detailVisible.value) await refreshDetail()
@@ -442,35 +444,42 @@ async function doAudit() {
 }
 
 async function doWithdraw(row) {
-  await confirmDanger('确认撤回该订单？撤回后车辆将释放为在库。')
-  await withdrawOrder(row.id)
+  const done = await confirmRun('确认撤回该订单？撤回后车辆将释放为在库。', () =>
+    withdrawOrder(row.id)
+  )
+  if (!done) return
   notify.success('已撤回')
   await doSearch()
   if (detailVisible.value) await refreshDetail()
 }
 
 async function doPayment(row) {
-  await confirmDanger('确认收款？确认后订单完成、车辆置为已售。')
-  await paymentConfirmOrder(row.id)
+  const done = await confirmRun('确认收款？确认后订单完成、车辆置为已售。', () =>
+    paymentConfirmOrder(row.id)
+  )
+  if (!done) return
   notify.success('收款确认完成')
   await doSearch()
   if (detailVisible.value) await refreshDetail()
 }
 
 async function doCancel(row) {
+  // 取消原因在确认阶段取：只有「用户取消输入」才中断，接口失败照常上抛
+  let reason
   try {
     const { value } = await ElMessageBox.prompt('请输入取消原因', '取消订单', {
       confirmButtonText: '确定',
       cancelButtonText: '取消',
       inputPlaceholder: '取消原因（选填）'
     })
-    await cancelOrder(row.id, value || '')
-    notify.success('订单已取消')
-    await doSearch()
-    if (detailVisible.value) await refreshDetail()
+    reason = value || ''
   } catch {
-    /* 用户取消 */
+    return // 用户取消/关闭输入框
   }
+  await cancelOrder(row.id, reason)
+  notify.success('订单已取消')
+  await doSearch()
+  if (detailVisible.value) await refreshDetail()
 }
 
 const deliveryVisible = ref(false)
@@ -534,7 +543,8 @@ function openCreate() {
     remark: ''
   })
   formVisible.value = true
-  loadOptions()
+  // 返回下拉加载 Promise，便于深链预填时等选项就绪再选值
+  return loadOptions()
 }
 
 function openEdit(row) {
@@ -569,20 +579,71 @@ async function saveForm() {
 }
 
 async function doDelete(row) {
-  await confirmDanger(`确认删除订单 ${row.orderNo}？`, { confirmText: '删除' })
-  await deleteOrder(row.id)
-  notify.success('删除成功')
-  await doSearch()
+  await confirmRun(
+    `确认删除订单 ${row.orderNo}？`,
+    async () => {
+      await deleteOrder(row.id)
+      notify.success('删除成功')
+      await doSearch()
+    },
+    { confirmText: '删除' }
+  )
 }
 
 // 消息跳转 /order/:id → 自动打开详情；列表页进入时加载列表数据
 const route = useRoute()
-onMounted(() => {
-  load()
+
+/**
+ * 首页卡片 / 消息落地使用的 query 白名单，白名单外的参数一律忽略：
+ * - `status`：订单状态默认筛选（如审核待办卡片 `?status=2` 待审核）；
+ * - `customerId`：从客户详情「转订单」进入时预填新建订单的客户。
+ */
+const ROUTE_QUERY_WHITELIST = ['status', 'customerId']
+
+/** 订单状态合法值（1 草稿 / 2 待审核 / 3 已审核 / 4 已完成 / 5 已驳回 / 6 已取消） */
+const ORDER_STATUS = [1, 2, 3, 4, 5, 6]
+
+/** 把白名单参数灌入查询条件（非法值按未传处理） */
+function applyRouteQuery() {
+  const params = pickQuery(route.query, ROUTE_QUERY_WHITELIST)
+  if (params.status !== undefined) {
+    const status = Number(params.status)
+    // 字典项 value 为字符串（见 DictItemVO），此处与状态下拉的取值类型保持一致
+    query.status = ORDER_STATUS.includes(status) ? String(status) : ''
+  }
+  return params
+}
+
+/** 转订单预填：打开新建订单并选中来源客户（仅销售顾问可下单，其他角色忽略） */
+async function prefillCustomer(customerId) {
+  await openCreate()
+  const hit = customers.value.find(item => String(item.id) === String(customerId))
+  if (hit) {
+    form.customerId = hit.id
+  } else {
+    notify.warning('该客户不在当前可下单范围内')
+  }
+}
+
+onMounted(async () => {
+  const params = applyRouteQuery()
+  await load()
   if (route.params.id) {
     openDetail({ id: route.params.id })
   }
+  if (params.customerId && isSales.value) {
+    await prefillCustomer(params.customerId)
+  }
 })
+
+// 同一页面内再次通过卡片/消息进入（仅 query 变化，组件不重建）时重新筛选
+watch(
+  () => route.query,
+  () => {
+    applyRouteQuery()
+    doSearch()
+  }
+)
 </script>
 
 <style scoped>

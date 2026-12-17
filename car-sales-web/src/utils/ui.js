@@ -23,6 +23,27 @@ export function confirmDanger(message, options = {}) {
   }).then(() => true)
 }
 
+/**
+ * 「确认 → 执行」标准写法：把二次确认与业务调用合成一个调用点。
+ *
+ * 只吞确认阶段的取消/关闭（confirmDanger 的 reject），**action 内的业务异常照常上抛**，
+ * 由 axios 拦截器统一提示、由调用方按需 catch，避免接口失败被误当成「用户取消」静默忽略。
+ *
+ * @param {string} message 确认提示内容
+ * @param {() => any} action 用户确认后执行的业务逻辑（可为 async）
+ * @param {{title?: string, type?: string, confirmText?: string}} [options] 透传给 confirmDanger
+ * @returns {Promise<boolean>} 实际执行返回 true；用户取消/关闭返回 false
+ */
+export async function confirmRun(message, action, options = {}) {
+  try {
+    await confirmDanger(message, options)
+  } catch {
+    return false
+  }
+  await action()
+  return true
+}
+
 /** 轻提示快捷方法，统一默认文案 */
 export const notify = {
   success: msg => ElMessage.success(msg || '操作成功'),

@@ -105,25 +105,6 @@
           </div>
         </el-card>
       </div>
-
-      <!-- 进度说明 -->
-      <el-card shadow="never" class="dashboard__note">
-        <template #header>
-          <span class="dashboard__note-title">系统进度说明</span>
-        </template>
-        <ul class="dashboard__note-list">
-          <li><el-tag type="success" size="small">已上线</el-tag> 登录认证、个人中心 / 修改密码</li>
-          <li>
-            <el-tag type="success" size="small">已上线</el-tag> 员工管理（新增 / 编辑 / 停用 / 调岗
-            / 重置密码）
-          </li>
-          <li><el-tag type="success" size="small">已上线</el-tag> 品牌车型（增删改查、启停用）</li>
-          <li>
-            <el-tag type="info" size="small">开发中</el-tag>
-            车辆档案、库存、客户、订单合同、回访、统计、消息中心
-          </li>
-        </ul>
-      </el-card>
     </template>
   </div>
 </template>
@@ -135,7 +116,7 @@
  * 角色差异化展示：
  * - ADMIN / FINANCE：欢迎区 + 销售统计面板（订单/交车/成交额/定金汇总 + 月度趋势、
  *   品牌/车型/销售顾问维度），销售统计权限与后端 @RequireRole 一致，避免越权调用；
- * - SALES / STOCK：欢迎区 + 常用功能快捷入口 + 进度说明（不请求统计接口）。
+ * - SALES / STOCK：欢迎区 + 常用功能快捷入口（不请求统计接口）。
  */
 import { computed, nextTick, onActivated, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
@@ -428,34 +409,6 @@ onBeforeUnmount(() => {
   &__entry-desc {
     margin-top: 4px;
     font-size: 12px;
-  }
-
-  &__note {
-    margin-top: 20px;
-  }
-
-  &__note-title {
-    font-weight: 600;
-  }
-
-  &__note-list {
-    margin: 0;
-    padding-left: 0;
-    list-style: none;
-
-    li {
-      display: flex;
-      gap: 10px;
-      align-items: center;
-      padding: 8px 0;
-      font-size: 13px;
-      color: #606266;
-      border-bottom: 1px dashed #ebeef5;
-
-      &:last-child {
-        border-bottom: none;
-      }
-    }
   }
 }
 

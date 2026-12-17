@@ -301,7 +301,7 @@ import {
 import { getBrandOptions, getModelOptions } from '@/api/brandModel'
 import { usePagination } from '@/composables/usePagination'
 import { useDict } from '@/composables/useDict'
-import { confirmDanger, notify } from '@/utils/ui'
+import { confirmRun, notify } from '@/utils/ui'
 import { rules } from '@/utils/validate'
 import { deepClone, formatDate, formatMoney } from '@/utils'
 import { DICT_CODE, ROLE } from '@/utils/constants'
@@ -488,15 +488,16 @@ async function submitForm() {
 
 async function remove(row) {
   try {
-    await confirmDanger(`确认删除该车辆档案（VIN：${row.vinCode}）？`, { title: '删除车辆' })
-  } catch {
-    return
-  }
-  try {
-    await deleteVehicle(row.id)
-    notify.success('删除成功')
-    reloadAfterRemove()
-    loadStockSummary()
+    await confirmRun(
+      `确认删除该车辆档案（VIN：${row.vinCode}）？`,
+      async () => {
+        await deleteVehicle(row.id)
+        notify.success('删除成功')
+        reloadAfterRemove()
+        loadStockSummary()
+      },
+      { title: '删除车辆' }
+    )
   } catch {
     // 拦截器已提示（如 4012 已售不可删）
   }
