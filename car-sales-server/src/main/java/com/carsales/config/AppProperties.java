@@ -35,6 +35,9 @@ public class AppProperties {
     /** 库存预警策略 */
     private Stock stock = new Stock();
 
+    /** 导出文件保留策略 */
+    private Export export = new Export();
+
     @Getter
     @Setter
     public static class Jwt {
@@ -117,6 +120,16 @@ public class AppProperties {
         private int defaultAlertMax = 20;
     }
 
+    @Getter
+    @Setter
+    public static class Export {
+        /**
+         * 导出文件保留天数（FR-10.9「导出文件保留期限到期自动清理」）。
+         * 超过该天数的历史导出文件由定时任务从磁盘删除，任务记录保留用于审计。
+         */
+        private int retentionDays = 7;
+    }
+
     /**
      * 启动期集中校验配置项，避免错误配置在运行期才暴露（如 JWT 密钥过短、阈值倒挂）。
      *
@@ -148,6 +161,9 @@ public class AppProperties {
         }
         if (cors.allowedOrigins == null || cors.allowedOrigins.isEmpty()) {
             throw new IllegalStateException("app.cors.allowed-origins 不能为空，否则前端跨域请求全部失败");
+        }
+        if (export.retentionDays <= 0) {
+            throw new IllegalStateException("app.export.retention-days 必须为正数，否则导出文件刚生成就会被清理");
         }
     }
 }
