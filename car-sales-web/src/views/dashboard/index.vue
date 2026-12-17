@@ -80,32 +80,55 @@
             <div class="work-card__foot">{{ card.hint }}</div>
           </div>
 
-          <!-- 单指标卡 -->
-          <router-link
-            v-else
-            :to="card.to"
-            class="work-card"
-            :class="{ 'work-card--danger': card.danger && card.value > 0 }"
-            :aria-label="`${card.label} ${card.value} ${card.unit}`"
-          >
-            <div class="work-card__top">
-              <span class="work-card__icon">
-                <el-icon><component :is="card.icon" /></el-icon>
-              </span>
-              <span
-                v-if="card.danger && card.value > 0"
-                class="work-card__dot"
-                aria-hidden="true"
-              ></span>
+          <template v-else>
+            <!-- 单卡失败：数值显示「—」，脚注可点击只重试该卡 -->
+            <div
+              v-if="card.failed"
+              class="work-card work-card--failed"
+              role="button"
+              tabindex="0"
+              @click="retryCard(card)"
+              @keydown.enter.prevent="retryCard(card)"
+              @keydown.space.prevent="retryCard(card)"
+            >
+              <div class="work-card__top">
+                <span class="work-card__icon">
+                  <el-icon><component :is="card.icon" /></el-icon>
+                </span>
+              </div>
+              <div class="work-card__label">{{ card.label }}</div>
+              <div class="work-card__value">—</div>
+              <div class="work-card__foot work-card__foot--link">加载失败，点击重试</div>
             </div>
-            <div class="work-card__label">{{ card.label }}</div>
-            <div class="work-card__value">
-              {{ card.value }}<span class="work-card__unit">{{ card.unit }}</span>
-            </div>
-            <div class="work-card__foot">
-              {{ card.value > 0 ? card.positiveHint : card.zeroHint }}
-            </div>
-          </router-link>
+
+            <!-- 单指标卡 -->
+            <router-link
+              v-else
+              :to="card.to"
+              class="work-card"
+              :class="{ 'work-card--danger': card.danger && card.value > 0 }"
+              :aria-label="`${card.label} ${card.value} ${card.unit}`"
+            >
+              <div class="work-card__top">
+                <span class="work-card__icon">
+                  <el-icon><component :is="card.icon" /></el-icon>
+                </span>
+                <span
+                  v-if="card.danger && card.value > 0"
+                  class="work-card__dot"
+                  aria-hidden="true"
+                ></span>
+              </div>
+              <div class="work-card__label">{{ card.label }}</div>
+              <div class="work-card__value">
+                {{ card.isMoney ? formatMoney(card.value) : card.value
+                }}<span class="work-card__unit">{{ card.unit }}</span>
+              </div>
+              <div class="work-card__foot">
+                {{ card.value > 0 ? card.positiveHint : card.zeroHint }}
+              </div>
+            </router-link>
+          </template>
         </template>
       </div>
 
@@ -146,42 +169,129 @@
         </el-form>
       </div>
 
-      <!-- 汇总卡片 -->
+      <!-- 汇总卡片（加载时同高骨架；失败且无数据时显示 —） -->
       <div class="stat-cards">
-        <div class="stat-card">
-          <div class="stat-card__label">订单总数</div>
-          <div class="stat-card__value">{{ data.orderCount ?? 0 }}</div>
-        </div>
-        <div class="stat-card">
-          <div class="stat-card__label">已交车数</div>
-          <div class="stat-card__value">{{ data.deliveryCount ?? 0 }}</div>
-        </div>
-        <div class="stat-card">
-          <div class="stat-card__label">成交总额（元）</div>
-          <div class="stat-card__value">{{ data.dealAmount ?? '0.00' }}</div>
-        </div>
-        <div class="stat-card">
-          <div class="stat-card__label">定金总额（元）</div>
-          <div class="stat-card__value">{{ data.depositAmount ?? '0.00' }}</div>
-        </div>
+        <template v-if="statLoading && !statLoaded">
+          <div v-for="n in 4" :key="n" class="stat-card">
+            <el-skeleton animated>
+              <template #template>
+                <el-skeleton-item variant="text" style="width: 45%" />
+                <el-skeleton-item variant="h1" style="width: 60%; height: 28px; margin-top: 12px" />
+              </template>
+            </el-skeleton>
+          </div>
+        </template>
+        <template v-else>
+          <div class="stat-card">
+            <div class="stat-card__label">订单总数</div>
+            <div class="stat-card__value">{{ cardValue('orderCount', 0) }}</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-card__label">已交车数</div>
+            <div class="stat-card__value">{{ cardValue('deliveryCount', 0) }}</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-card__label">成交总额（元）</div>
+            <div class="stat-card__value">{{ cardValue('dealAmount', '0.00') }}</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-card__label">定金总额（元）</div>
+            <div class="stat-card__value">{{ cardValue('depositAmount', '0.00') }}</div>
+          </div>
+        </template>
       </div>
 
       <!-- 月度趋势折线图 -->
       <div class="chart-card">
         <div class="chart-card__title">月度销量趋势</div>
-        <div ref="trendRef" class="chart" style="height: 300px"></div>
+        <div class="chart-box" style="height: 300px">
+          <div ref="trendRef" class="chart" style="height: 300px"></div>
+          <div v-if="statLoading && !statLoaded" class="chart-overlay chart-overlay--skeleton">
+            <div class="chart-skeleton">
+              <el-skeleton animated>
+                <template #template>
+                  <el-skeleton-item variant="rect" style="width: 100%; height: 100%" />
+                </template>
+              </el-skeleton>
+            </div>
+          </div>
+          <div v-else-if="statError" class="chart-overlay">
+            <div class="chart-state">
+              <p class="chart-state__title">图表加载失败</p>
+              <el-button type="primary" size="small" :icon="Refresh" @click="loadData">
+                重试
+              </el-button>
+            </div>
+          </div>
+          <div v-else-if="!hasTrend" class="chart-overlay">
+            <div class="chart-state">
+              <el-empty :image-size="70" description="暂无统计数据" />
+              <p class="chart-state__desc">当前时间范围内没有可分析的数据</p>
+            </div>
+          </div>
+        </div>
       </div>
 
       <div class="chart-row">
         <!-- 品牌销量柱状图 -->
         <div class="chart-card chart-card--half">
           <div class="chart-card__title">按品牌销量</div>
-          <div ref="brandRef" class="chart" style="height: 300px"></div>
+          <div class="chart-box" style="height: 300px">
+            <div ref="brandRef" class="chart" style="height: 300px"></div>
+            <div v-if="statLoading && !statLoaded" class="chart-overlay chart-overlay--skeleton">
+              <div class="chart-skeleton">
+                <el-skeleton animated>
+                  <template #template>
+                    <el-skeleton-item variant="rect" style="width: 100%; height: 100%" />
+                  </template>
+                </el-skeleton>
+              </div>
+            </div>
+            <div v-else-if="statError" class="chart-overlay">
+              <div class="chart-state">
+                <p class="chart-state__title">图表加载失败</p>
+                <el-button type="primary" size="small" :icon="Refresh" @click="loadData">
+                  重试
+                </el-button>
+              </div>
+            </div>
+            <div v-else-if="!hasBrand" class="chart-overlay">
+              <div class="chart-state">
+                <el-empty :image-size="70" description="暂无统计数据" />
+                <p class="chart-state__desc">当前时间范围内没有可分析的数据</p>
+              </div>
+            </div>
+          </div>
         </div>
         <!-- 车型销量饼图 -->
         <div class="chart-card chart-card--half">
           <div class="chart-card__title">车型销量占比</div>
-          <div ref="modelRef" class="chart" style="height: 300px"></div>
+          <div class="chart-box" style="height: 300px">
+            <div ref="modelRef" class="chart" style="height: 300px"></div>
+            <div v-if="statLoading && !statLoaded" class="chart-overlay chart-overlay--skeleton">
+              <div class="chart-skeleton">
+                <el-skeleton animated>
+                  <template #template>
+                    <el-skeleton-item variant="rect" style="width: 100%; height: 100%" />
+                  </template>
+                </el-skeleton>
+              </div>
+            </div>
+            <div v-else-if="statError" class="chart-overlay">
+              <div class="chart-state">
+                <p class="chart-state__title">图表加载失败</p>
+                <el-button type="primary" size="small" :icon="Refresh" @click="loadData">
+                  重试
+                </el-button>
+              </div>
+            </div>
+            <div v-else-if="!hasModel" class="chart-overlay">
+              <div class="chart-state">
+                <el-empty :image-size="70" description="暂无统计数据" />
+                <p class="chart-state__desc">当前时间范围内没有可分析的数据</p>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -189,6 +299,13 @@
       <div class="table-card" style="padding: 16px">
         <div class="chart-card__title">按销售顾问</div>
         <el-table :data="data.byStaff || []" border stripe>
+          <template #empty>
+            <div v-if="statError" class="state-block">
+              <div class="state-block__title">图表加载失败</div>
+              <el-button size="small" @click="loadData">重试</el-button>
+            </div>
+            <el-empty v-else description="暂无统计数据" :image-size="60" />
+          </template>
           <el-table-column prop="name" label="销售顾问" />
           <el-table-column prop="value" label="销量" width="120" align="center" />
           <el-table-column prop="amount" label="销售额（元）" width="160" align="right" />
@@ -235,8 +352,9 @@ import {
 } from '@element-plus/icons-vue'
 import * as echarts from 'echarts'
 import { useUserStore } from '@/store/user'
-import { getSalesStatistics } from '@/api/statistics'
+import { getSalesStatistics, getStockStatistics } from '@/api/statistics'
 import { getWorkbench } from '@/api/dashboard'
+import { formatMoney } from '@/utils'
 import { ROLE, ROLE_NAME } from '@/utils/constants'
 import { CHART, CHART_PALETTE } from '@/utils/chartTheme'
 
@@ -339,6 +457,24 @@ const WORK_CARD_META = {
     to: '/stock/alert',
     zeroHint: '库存状态正常',
     positiveHint: '库存低于或高于阈值，请及时处理'
+  },
+  // STOCK 专属：来自库存统计接口（与工作台聚合接口分开请求，失败只影响这两张卡）
+  stockValue: {
+    label: '库存总值',
+    unit: '元',
+    icon: Money,
+    to: '/statistics/stock',
+    zeroHint: '暂无库存金额',
+    positiveHint: '按销售价估算的在库总值',
+    isMoney: true
+  },
+  alertModelCount: {
+    label: '预警车型',
+    unit: '款',
+    icon: Warning,
+    to: '/statistics/stock',
+    zeroHint: '暂无预警车型',
+    positiveHint: '低于或高于阈值的预警车型'
   }
 }
 
@@ -370,18 +506,19 @@ const ROLE_CARDS = {
     { key: 'customerTotal' },
     { key: 'orders', type: 'group' }
   ],
-  [ROLE.STOCK]: [{ key: 'vehicleInStock' }, { key: 'vehicleReserved' }, { key: 'alertUnhandled' }],
+  // 界面规格 §2.3：在库车辆 / 库存总值 / 待处理预警 / 预警车型
+  [ROLE.STOCK]: [
+    { key: 'vehicleInStock' },
+    { key: 'stockValue' },
+    { key: 'alertUnhandled' },
+    { key: 'alertModelCount' }
+  ],
+  // 界面规格 §2.3：待审核订单 / 待处理预警 / 在库车辆 / 客户总量
   [ROLE.ADMIN]: [
     { key: 'orderPending' },
     { key: 'alertUnhandled' },
-    { key: 'followOverdue' },
-    { key: 'followToday' },
-    { key: 'customerTotal', label: '客户总量', positiveHint: '客户档案总量' },
-    { key: 'orderDraft' },
-    { key: 'orderAudited' },
-    { key: 'orderCompleted' },
     { key: 'vehicleInStock' },
-    { key: 'vehicleReserved' }
+    { key: 'customerTotal', label: '客户总量', positiveHint: '客户档案总量' }
   ]
 }
 
@@ -402,8 +539,25 @@ const loadingWork = ref(false)
 const loadError = ref(false)
 const refreshError = ref(false)
 
+// STOCK 两张卡依赖库存统计接口：单独请求，失败只标记这两张卡
+const stockStats = ref(null)
+const stockStatsError = ref(false)
+
 /** 是否首次进入（keep-alive 下 onActivated 首次与 onMounted 同时触发，避免重复请求） */
 let activated = false
+
+async function loadStockStats() {
+  stockStatsError.value = false
+  try {
+    const res = await getStockStatistics()
+    stockStats.value = res?.data || {}
+    return true
+  } catch {
+    stockStats.value = null
+    stockStatsError.value = true
+    return false
+  }
+}
 
 async function loadWorkbench() {
   if (!showWorkbench.value) return
@@ -413,7 +567,10 @@ async function loadWorkbench() {
   }
   refreshError.value = false
   try {
-    const res = await getWorkbench()
+    const [res] = await Promise.all([
+      getWorkbench(),
+      userStore.role === ROLE.STOCK ? loadStockStats() : Promise.resolve()
+    ])
     workData.value = res?.data || {}
     loadError.value = false
   } catch {
@@ -425,7 +582,16 @@ async function loadWorkbench() {
   }
 }
 
-/** 工作台卡片：不可见（null）的指标不渲染；真实 0 保留 */
+/** 单卡重试：STOCK 统计卡只重试库存统计，其余重新拉工作台 */
+async function retryCard(card) {
+  if (card.key === 'stockValue' || card.key === 'alertModelCount') {
+    await loadStockStats()
+  } else {
+    await loadWorkbench()
+  }
+}
+
+/** 工作台卡片：不可见（null）的指标不渲染；真实 0 保留；不可见卡片不显示 0 */
 const cards = computed(() => {
   if (!workData.value) return []
   const result = []
@@ -451,9 +617,24 @@ const cards = computed(() => {
       }
       return
     }
+    const meta = WORK_CARD_META[config.key]
+    if (config.key === 'stockValue' || config.key === 'alertModelCount') {
+      // 库存统计请求失败或未返回：该卡数值显示「—」，脚注变为可点击重试
+      const failed = stockStatsError.value || !stockStats.value
+      const raw =
+        config.key === 'stockValue'
+          ? stockStats.value?.totalStockValue
+          : stockStats.value?.alertCount
+      result.push({
+        ...meta,
+        ...config,
+        failed,
+        value: failed ? '—' : Number(raw ?? 0)
+      })
+      return
+    }
     const raw = workData.value[config.key]
     if (raw === null || raw === undefined) return
-    const meta = WORK_CARD_META[config.key]
     result.push({ ...meta, ...config, value: Number(raw) })
   })
   return result
@@ -496,6 +677,11 @@ const trendRef = ref(null)
 const brandRef = ref(null)
 const modelRef = ref(null)
 
+// 图表三态（界面规格 §6.3）：首次加载骨架 / 失败重试 / 无数据空态（不留空坐标轴）
+const statLoading = ref(false)
+const statLoaded = ref(false)
+const statError = ref(false)
+
 let trendChart = null
 let brandChart = null
 let modelChart = null
@@ -507,13 +693,40 @@ function buildQuery() {
   }
 }
 
+/** 无数据判定：数组为空或所有数值为 0 都算空态，不用 0 值图表冒充有数据 */
+function hasPositiveValue(list) {
+  return Array.isArray(list) && list.some(item => Number(item?.value) > 0)
+}
+
+const hasTrend = computed(() => hasPositiveValue(data.monthlyTrend))
+const hasBrand = computed(() => hasPositiveValue(data.byBrand))
+const hasModel = computed(() => hasPositiveValue(data.byModel))
+
+function cardValue(key, fallback) {
+  if (statError.value && !statLoaded.value) return '—'
+  return data[key] ?? fallback
+}
+
 async function loadData() {
-  const res = await getSalesStatistics(buildQuery())
-  Object.keys(data).forEach(k => delete data[k])
-  Object.assign(data, res?.data || {})
-  renderCharts()
-  // 渲染后按当前容器尺寸重算：防异步回来时容器 0 宽高（keep-alive 切页竞态）
-  nextTick(onResize)
+  if (!statLoaded.value) {
+    statLoading.value = true
+    statError.value = false
+  }
+  try {
+    const res = await getSalesStatistics(buildQuery())
+    Object.keys(data).forEach(k => delete data[k])
+    Object.assign(data, res?.data || {})
+    statLoaded.value = true
+    statError.value = false
+    await nextTick()
+    renderCharts()
+    // 渲染后按当前容器尺寸重算：防异步回来时容器 0 宽高（keep-alive 切页竞态）
+    nextTick(onResize)
+  } catch {
+    statError.value = true
+  } finally {
+    statLoading.value = false
+  }
 }
 
 function renderCharts() {
@@ -533,9 +746,13 @@ function getChart(chartVar, el) {
 }
 
 function renderTrend() {
+  const trend = data.monthlyTrend || []
+  if (!hasPositiveValue(trend)) {
+    trendChart?.clear()
+    return
+  }
   trendChart = getChart(trendChart, trendRef.value)
   if (!trendChart) return
-  const trend = data.monthlyTrend || []
   const GOLD = '#a6884a'
   trendChart.setOption(
     {
@@ -589,9 +806,13 @@ function renderTrend() {
 }
 
 function renderBrand() {
+  const brand = data.byBrand || []
+  if (!hasPositiveValue(brand)) {
+    brandChart?.clear()
+    return
+  }
   brandChart = getChart(brandChart, brandRef.value)
   if (!brandChart) return
-  const brand = data.byBrand || []
   brandChart.setOption({
     tooltip: { trigger: 'axis' },
     grid: { left: 40, right: 20, top: 30, bottom: 40 },
@@ -621,9 +842,13 @@ function renderBrand() {
 }
 
 function renderModel() {
+  const model = data.byModel || []
+  if (!hasPositiveValue(model)) {
+    modelChart?.clear()
+    return
+  }
   modelChart = getChart(modelChart, modelRef.value)
   if (!modelChart) return
-  const model = data.byModel || []
   modelChart.setOption({
     tooltip: { trigger: 'item', formatter: '{b}: {c} ({d}%)' },
     color: CHART_PALETTE,
@@ -822,11 +1047,32 @@ onBeforeUnmount(() => {
     font-size: 12px;
     line-height: 1.5;
     color: $ink-2;
+
+    &--link {
+      color: $danger-text;
+      text-decoration: underline;
+      text-underline-offset: 2px;
+    }
   }
 
   // 逾期跟进 / 未处理预警 / 待审核订单：数值 > 0 时用安全红
   &--danger &__value {
     color: $danger-text;
+  }
+
+  // 单卡失败：数值 — + 可点击重试（只重试该卡）
+  &--failed {
+    cursor: pointer;
+
+    &:hover,
+    &:focus-visible {
+      border-color: rgba(201, 169, 106, 0.55);
+    }
+
+    &:focus-visible {
+      outline: 2px solid rgba(166, 136, 74, 0.45);
+      outline-offset: 2px;
+    }
   }
 }
 
@@ -959,6 +1205,59 @@ a.work-card:hover {
 
   &--half {
     width: calc(50% - 8px);
+  }
+}
+
+// 图表容器与三态遮罩（骨架 / 失败重试 / 无数据空态）
+.chart-box {
+  position: relative;
+}
+
+.chart-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background-color: $card;
+
+  &--skeleton {
+    background-color: $card;
+  }
+}
+
+.chart-skeleton {
+  width: 100%;
+  height: 100%;
+
+  :deep(.el-skeleton) {
+    width: 100%;
+    height: 100%;
+  }
+}
+
+.chart-state {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  align-items: center;
+  text-align: center;
+
+  &__title {
+    margin: 0 0 10px;
+    font-size: 13px;
+    color: $ink-2;
+  }
+
+  &__desc {
+    margin: 4px 0 0;
+    font-size: 12px;
+    color: $ink-2;
+  }
+
+  :deep(.el-empty) {
+    padding: 0;
   }
 }
 
