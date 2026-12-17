@@ -67,6 +67,7 @@ end/
     └── src/
         ├── api/                  # 接口封装（按模块分文件）：auth / dict / message / exportTask
         ├── assets/styles/        # variables.scss 变量、index.scss 全局样式与列表页公共类
+        ├── components/           # 公共组件：ListState（列表三态）、FromMsgBar（来自消息提示条）
         ├── composables/          # 组合式函数：useDict（字典）、usePagination（分页列表）、useLogout（退出）
         ├── layout/               # 主布局：index.vue + components/（SidebarMenu、SidebarItem、MessageBell）
         ├── views/                # 页面（按模块分目录）：login、system/employee（员工管理）、
@@ -119,14 +120,15 @@ end/
 
 - ✅ 依赖已联网补齐（2026-12-01）：`spring-boot-starter-websocket 2.7.18`（parent 管理，与 Boot 2.7.18 匹配）+ `cn.idev.excel:fastexcel 1.3.0`（EasyExcel 官方继任，因 `com.alibaba:easyexcel` 全版本在阿里云/中央仓库均 404 无法下载）。`mvn compile` 全量源文件 BUILD SUCCESS（三期新增回访/统计/消息/导出模块后共 197 个 Java 源文件）；
 - ⚠️ 枚举实现为自定义 `IntegerCodeEnum`，与 6.4.1 规定的 `IEnum<Integer>` 口径不一致（`IntegerCodeEnum` 的 Javadoc 已记录原因：MP 的 IEnum 配合带方法体的枚举常量会编译失败），需确认是否接受该偏离；
-- ⚠️ 无 `/health`、`/ready` 标准端点、安全头、限流与优雅停机；
-- ⚠️ `HealthController` 仍存在（标注一期后删除）；其中 `/api/system/admin-check`、`/api/system/param-check` 为联调自检接口，一期验收前须整体删除；
-- ⚠️ **端口不一致**：`application.yml` 的 `server.port` 为 8080，但本机实际以 18080 启动（日志实测），前端 `.env.development` 的 `VITE_PROXY_TARGET` 暂按 18080 配置，需后端确认以哪个为准；
+- ✅ 基础安全响应头已补（`SecurityHeadersFilter`：`X-Content-Type-Options: nosniff`、`X-Frame-Options: DENY`、`Referrer-Policy: strict-origin-when-cross-origin`）；⚠️ 限流尚未实现（FR 未要求，属可选加固项，引入需说明方案）；✅ `/health`、`/ready` 标准端点与优雅停机（`server.shutdown=graceful`，等待上限 30s）已落地；
+- ✅ `HealthController` 联调自检接口（`/api/system/admin-check`、`/api/system/param-check`、旧 `/api/system/health`）已删除；现为根路径 `/health`、`/ready` 探针（无 `/api` 前缀、无需登录，`/ready` 校验数据库连接，异常返回 503）；
+- ✅ **端口已统一**：`application-dev.yml` 固定开发端口 `18080`（与前端 `.env.development` 的 `VITE_PROXY_TARGET` 一致，可用 `APP_SERVER_PORT` 覆盖）；`application.yml` 保留 `8080` 作为非 dev 默认端口；
 - ⚠️ **审计字段类型不一致**：全库 18 张表的 `create_by`/`update_by` 为 `VARCHAR(64)`（`init.sql` 写入 `'system'`），而 `BaseEntity` 原声明为 `Long`——读取 admin 等行时会反序列化失败（登录链路硬阻塞）。本轮已将 `BaseEntity` 与 `MetaObjectHandler` 统一为 `String`，但 `sql/schema.sql` 与实体口径需再复核一次；
 - ⚠️ 密码复杂度规则需求文档未定义，前端 `utils/validate.js` 与后端 `ChangePasswordForm` 均只做长度兜底（≥8 位），后端明确后需同步收紧；
 - ⚠️ `POST /api/employees/{id}/reset-password` 不是显式 FR（依据 `AppProperties` 既有注释「重置密码时使用」推导），已纳入并在契约 §五 标注为待确认，如超出一期范围可直接删除；
 - ✅ 三期端到端联调已在本机真实 MySQL 上冒烟跑通（回访任务/记录、销售/库存/客户统计、消息未读数、导出任务分页均返回 code 0 结构正确）；异步导出端到端跑通（提交 → 异步生成 xlsx → 状态转「成功」→ 下载，返回合法 xlsx）；WebSocket 握手 101 成功（JWT 握手鉴权通过）。前端占位组件已全部切换为真实页面。
-- ⚠️ FOLLOW_UP_DUE「跟进到期提醒」需定时任务扫描 `next_follow_time` 生成提醒消息，本期未实现定时调度（仅消息推送框架就绪），待后续引入定时任务后补。
+- ✅ FOLLOW_UP_DUE「跟进到期提醒」已实现：`FollowUpReminderServiceImpl` 按 `app.follow-up.remind-cron`（默认每 10 分钟）扫描「跟进中且 `next_follow_time <= 当前时间`」的客户，向所属销售顾问推送 `FOLLOW_UP_DUE`（`CUSTOMER`/客户ID）；同一到期时间按消息表去重（`MessageMapper.countFollowUpDue`），单条异常隔离。单测 `FollowUpReminderServiceImplTest` 5 项；
+- ✅ 导出文件到期自动清理已实现：`ExportFileCleanupServiceImpl` 按 `app.export.retention-days`（默认 7 天）与 `app.export.cleanup-cron`（默认每天 03:30）删除 `upload/export/` 下超期文件，仅删磁盘文件、保留任务记录（下载返回 5004），并校验路径必须在导出目录内。单测 `ExportFileCleanupServiceImplTest` 3 项。
 
 **已修复（本轮）**
 
@@ -152,10 +154,10 @@ end/
 - ✅ ~~三期~~：**三期已全部完成**（售后回访 + 统计面板 + 导出 + WebSocket 实时消息）
 - ✅ 前端业务页面：回访/统计/消息中心/导出记录已全部切换为真实页面（一~三期全部页面落地）
 - ✅ ~~单测~~：**订单状态机 / 金额 / 数据归属权限单测已补齐**（`SalesOrderServiceImplTest` 36 项 + 既有 65 项，全量 101 项全绿）
-- ⬜ 需求第 9 章验收项走通：12 条验收标准需逐条走查（多数核心链路已在三期联调中冒烟跑通，需按验收口径正式过一遍并留痕）
-- ⬜ 遗留收尾：`/health`、`/ready` 标准端点；`HealthController` 及自检接口删除；端口 8080/18080 统一（需确认以哪个为准）；`FOLLOW_UP_DUE` 定时任务；密码复杂度规则待需求明确
+- ✅ 验收走查留痕：`docs/验收走查-第9章.md` 已按需求第 9 章 12 条逐条记录代码/单测证据与待运行态复核项
+- ⬜ 遗留收尾：密码复杂度规则待需求明确（前后端目前仅 ≥8 位兜底）；限流属可选加固项待确认；运行态端到端走查需本机联调环境
 
-**下一步顺序**：一~三期开发与核心单测均已完成。下一步进入**测试验收收尾**：① 需求第 9 章 12 条验收项逐条走通并留痕；② 遗留待修项收尾（/health 端点、HealthController 清理、端口统一、FOLLOW_UP_DUE 定时任务）。
+**下一步顺序**：一~三期开发与核心单测均已完成，后续收尾（探针、端口统一、FOLLOW_UP_DUE 定时任务、导出文件到期清理）已落地。剩余：① 需求明确后收紧密码复杂度；② 有联调环境时按 `docs/验收走查-第9章.md` 的待复核项做一轮真实浏览器走查并补记录。
 
 ---
 
@@ -452,7 +454,7 @@ end/
 
 ```bash
 # 后端（在 car-sales-server/ 目录）
-mvn spring-boot:run                 # 启动后端（默认 8080）
+mvn spring-boot:run                 # 启动后端（dev profile 默认 18080；非 dev 默认 8080）
 mvn clean package -DskipTests       # 打包
 
 # 前端（在 car-sales-web/ 目录）
@@ -482,7 +484,9 @@ TMPDIR="$PWD/.tmp" TEMP="$(cygpath -w "$PWD/.tmp")" TMP="$(cygpath -w "$PWD/.tmp
 
 **前端代理与端口**
 
-`vite.config.js` 代理 `/api`（REST）、`/ws`（WebSocket，已开 `ws: true`）、`/files`（上传图片静态资源）三条路径到 `VITE_PROXY_TARGET`，该变量在 `.env.development` 中配置，**当前为本机实测的 `http://localhost:18080`**（`application.yml` 里 `server.port` 写的是 8080，实际以 18080 启动，两处不一致待后端确认）。后端端口变更时只改 `.env.development`，不要改 `vite.config.js`。
+`vite.config.js` 代理 `/api`（REST）、`/ws`（WebSocket，已开 `ws: true`）、`/files`（上传图片静态资源）三条路径到 `VITE_PROXY_TARGET`，该变量在 `.env.development` 中配置，**当前为 `http://localhost:18080`**，与后端 dev profile 端口一致（`application-dev.yml` 的 `server.port: ${APP_SERVER_PORT:18080}`）。后端端口变更时同步改 `.env.development` 与 `application-dev.yml`，不要改 `vite.config.js`。
+
+**探针端点**：`GET /health`（存活，`{"status":"UP"}`）、`GET /ready`（就绪，检查数据库连接；异常返回 503 `{"status":"DOWN","checks":{"db":"DOWN"}}`），均在根路径、无需登录（不走 `/api` 前缀与拦截器）。
 
 **本机离线构建（Maven 仓库不联网，务必按此执行）**
 
