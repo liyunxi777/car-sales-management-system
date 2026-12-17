@@ -26,4 +26,12 @@ public class CustomerQuery extends PageQuery {
 
     /** 归属销售顾问 ID（ADMIN 筛选用） */
     private Long salesId;
+
+    /**
+     * 跟进到期筛选：TODAY 今日待跟进 / OVERDUE 已逾期 / 空 不过滤（FR-3.6）。
+     *
+     * <p>仅接受这两个大写字符串常量（见 {@link com.carsales.service.CustomerService}），
+     * 非法值由 Service 抛 3001，不静默退化为全量查询。</p>
+     */
+    private String followDue;
 }

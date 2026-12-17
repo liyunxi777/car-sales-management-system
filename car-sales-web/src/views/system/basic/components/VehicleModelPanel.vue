@@ -245,7 +245,7 @@ import {
 } from '@/api/brandModel'
 import { usePagination } from '@/composables/usePagination'
 import { useDict } from '@/composables/useDict'
-import { confirmDanger, notify } from '@/utils/ui'
+import { confirmRun, notify } from '@/utils/ui'
 import { deepClone, formatMoney } from '@/utils'
 import { rules } from '@/utils/validate'
 import { DICT_CODE, ROLE } from '@/utils/constants'
@@ -406,18 +406,15 @@ async function submitForm() {
 async function toggleStatus(row) {
   const disabling = row.status === 1
   try {
-    await confirmDanger(
+    await confirmRun(
       disabling ? `确认停用车型「${row.modelName}」？` : `确认启用车型「${row.modelName}」？`,
+      async () => {
+        await patchModelStatus(row.id, disabling ? 0 : 1)
+        notify.success(disabling ? '已停用' : '已启用')
+        load()
+      },
       { title: disabling ? '停用车型' : '启用车型' }
     )
-  } catch {
-    return
-  }
-
-  try {
-    await patchModelStatus(row.id, disabling ? 0 : 1)
-    notify.success(disabling ? '已停用' : '已启用')
-    load()
   } catch {
     // 拦截器已提示
   }
@@ -426,17 +423,15 @@ async function toggleStatus(row) {
 /** 删除车型（被车辆引用时后端返回 3013） */
 async function removeModel(row) {
   try {
-    await confirmDanger(`确认删除车型「${row.modelName}」？删除后不可恢复。`, {
-      title: '删除车型'
-    })
-  } catch {
-    return
-  }
-
-  try {
-    await deleteVehicleModel(row.id)
-    notify.success('删除成功')
-    reloadAfterRemove()
+    await confirmRun(
+      `确认删除车型「${row.modelName}」？删除后不可恢复。`,
+      async () => {
+        await deleteVehicleModel(row.id)
+        notify.success('删除成功')
+        reloadAfterRemove()
+      },
+      { title: '删除车型' }
+    )
   } catch {
     // 拦截器已提示
   }
