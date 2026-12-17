@@ -47,6 +47,9 @@
         <if test="q.alertType != null">
             AND a.alert_type = #{q.alertType}
         </if>
+        <if test="q.modelId != null">
+            AND a.model_id = #{q.modelId}
+        </if>
         ORDER BY a.alert_time DESC, a.id DESC
     </select>
 
