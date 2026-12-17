@@ -1,5 +1,16 @@
 <template>
   <div class="page-container">
+    <!-- 客户开单预填提示（客户详情「为客户开单」/ 首页快捷入口，界面规格 §3.4） -->
+    <el-alert
+      v-if="prefillAlertTitle"
+      class="prefill-alert"
+      type="info"
+      :closable="true"
+      show-icon
+      :title="prefillAlertTitle"
+      @close="prefillVisible = false"
+    />
+
     <!-- 审核视图页头（/order/audit，meta.auditView） -->
     <div v-if="isAuditView" class="audit-hero">
       <div class="audit-hero__main">
@@ -15,7 +26,7 @@
             </template>
           </el-skeleton>
           <span v-else-if="auditCountError" class="audit-hero__count-error">
-            — <el-button link type="primary" @click="loadAuditCount">统计失败，点击重试</el-button>
+            — <el-button link type="primary" @click="doSearch">统计失败，点击重试</el-button>
           </span>
           <template v-else>
             <span class="audit-hero__count-num">{{ auditPendingTotal }}</span>
@@ -70,17 +81,7 @@
             <el-option v-for="s in salesOptions" :key="s.id" :label="s.name" :value="s.id" />
           </el-select>
         </el-form-item>
-        <!-- 审核视图允许回看已驳回：状态默认待审核，可切换 -->
-        <el-form-item v-if="isAuditView" label="审核状态">
-          <el-select v-model="query.status" style="width: 150px" @change="doSearch">
-            <el-option
-              v-for="opt in auditStatusOptions"
-              :key="opt.value"
-              :label="opt.label"
-              :value="opt.value"
-            />
-          </el-select>
-        </el-form-item>
+        <!-- 审核视图固定 status=2，不提供状态筛选（界面规格 §4.3） -->
         <el-form-item label="创建时间">
           <el-date-picker
             v-model="dateRange"
@@ -372,7 +373,12 @@
     </el-drawer>
 
     <!-- 新建/编辑弹窗 -->
-    <el-dialog v-model="formVisible" :title="editingId ? '编辑订单' : '新建订单'" width="560px">
+    <el-dialog
+      v-model="formVisible"
+      :title="editingId ? '编辑订单' : '新建订单'"
+      width="560px"
+      @closed="onFormClosed"
+    >
       <el-form ref="formRef" :model="form" :rules="formRules" label-width="90px">
         <el-form-item label="客户" prop="customerId">
           <el-select
@@ -634,20 +640,6 @@ const { options: statusOptions } = useDict(DICT_CODE.ORDER_STATUS)
 /** 订单状态编码（dic OrderStatus） */
 const ST = { DRAFT: 1, PENDING: 2, AUDITED: 3, COMPLETED: 4, REJECTED: 5, CANCELED: 6 }
 
-/** 审核视图可切换的状态：默认待审核，另可回看已驳回 */
-const auditStatusOptions = computed(() => {
-  const wanted = [ST.PENDING, ST.REJECTED]
-  const fromDict = statusOptions.value
-    .map(opt => ({ label: opt.label, value: Number(opt.value) }))
-    .filter(opt => wanted.includes(opt.value))
-  return fromDict.length
-    ? fromDict
-    : [
-        { label: '待审核', value: ST.PENDING },
-        { label: '已驳回', value: ST.REJECTED }
-      ]
-})
-
 const dateRange = ref([])
 const { tableData, loading, error, loaded, query, pagination, load } = usePagination(pageOrders, {
   keyword: '',
@@ -667,7 +659,6 @@ function buildDateParams() {
 
 function doSearch() {
   pagination.pageNum = 1
-  if (isAuditView.value) loadAuditCount()
   return load(buildDateParams())
 }
 
@@ -676,9 +667,9 @@ function doReset() {
   Object.keys(query).forEach(key => {
     query[key] = ''
   })
+  // 审核视图固定待审核，重置后仍为 status=2（界面规格 §4.3）
   query.status = isAuditView.value ? ST.PENDING : ''
   pagination.pageNum = 1
-  if (isAuditView.value) loadAuditCount()
   return load()
 }
 
@@ -706,33 +697,17 @@ function isOwner(row) {
 }
 
 // ---------------- 审核页头（待审核数量） ----------------
-const auditPendingTotal = ref(0)
-const auditCountLoading = ref(isAuditView.value)
-const auditCountError = ref(false)
+// 数量直接取当前分页总数（审核视图固定 status=2），保证页头与表格总数始终一致
+const auditPendingTotal = computed(() => pagination.total)
+const auditCountLoading = computed(() => isAuditView.value && loading.value && !loaded.value)
+const auditCountError = computed(() => isAuditView.value && error.value && !loaded.value)
 
 const AUDIT_HERO_TEXT = '仅展示待审核订单；通过后车辆保持占用，驳回后释放车辆并退回销售顾问。'
 
 const auditHeroDesc = computed(() => {
-  if (query.status === ST.REJECTED) {
-    return '正在回看已驳回订单，仅可查看详情；切换回「待审核」可继续审核。'
-  }
   const isZero = !auditCountLoading.value && !auditCountError.value && auditPendingTotal.value === 0
   return isZero ? `${AUDIT_HERO_TEXT}当前没有待审核订单。` : AUDIT_HERO_TEXT
 })
-
-async function loadAuditCount() {
-  auditCountLoading.value = true
-  auditCountError.value = false
-  try {
-    // 待审核数量独立于列表筛选，避免切换状态/关键字后页头数字失真
-    const res = await pageOrders({ status: ST.PENDING, pageNum: 1, pageSize: 1 })
-    auditPendingTotal.value = Number(res?.data?.total ?? 0)
-  } catch {
-    auditCountError.value = true
-  } finally {
-    auditCountLoading.value = false
-  }
-}
 
 function goOrderList() {
   router.push('/order/list')
@@ -740,30 +715,24 @@ function goOrderList() {
 
 // ---------------- 列表筛选与空态 ----------------
 const showSalesColumn = computed(() => isAdmin.value || isFinance.value)
-/** 审核视图固定展示待审核时状态列无信息量；回看已驳回时恢复 */
-const showStatusColumn = computed(() => !isAuditView.value || query.status !== ST.PENDING)
+/** 审核视图全部为待审核，状态列无信息量，隐藏（界面规格 §4.4） */
+const showStatusColumn = computed(() => !isAuditView.value)
 
 const hasFilter = computed(() => {
   if (query.keyword) return true
   if (Array.isArray(dateRange.value) && dateRange.value.length === 2) return true
-  if (isAuditView.value) return Boolean(query.salesId) || query.status !== ST.PENDING
+  if (isAuditView.value) return Boolean(query.salesId)
   return Boolean(query.status)
 })
 
 const emptyTitle = computed(() => {
-  if (isAuditView.value) {
-    return query.status === ST.REJECTED ? '暂无已驳回订单' : '暂无待审核订单'
-  }
+  if (isAuditView.value) return '暂无待审核订单'
   if (hasFilter.value) return '没有找到符合条件的订单'
   return isSales.value ? '还没有订单' : '暂无订单'
 })
 
 const emptyDesc = computed(() => {
-  if (isAuditView.value) {
-    return query.status === ST.REJECTED
-      ? '被驳回的订单会出现在这里'
-      : '销售提交审核后，订单会出现在这里'
-  }
+  if (isAuditView.value) return '销售提交审核后，订单会出现在这里'
   if (hasFilter.value) return '试试调整关键字或筛选条件'
   return isSales.value ? '选择客户与在库车辆即可开单' : '订单提交后会出现在这里'
 })
@@ -1162,7 +1131,7 @@ async function loadOptions() {
   vehicles.value = vres.data.records || []
 }
 
-function openCreate() {
+function resetCreateForm() {
   editingId.value = null
   Object.assign(form, {
     customerId: null,
@@ -1172,8 +1141,92 @@ function openCreate() {
     discountAmount: '',
     remark: ''
   })
+}
+
+function openCreate() {
+  resetCreateForm()
   formVisible.value = true
   loadOptions()
+}
+
+// ---------------- 客户开单预填（界面规格 §3.4） ----------------
+const prefill = reactive({ name: '', phone: '' })
+const prefillVisible = ref(false)
+let appliedCreateKey = ''
+
+/** 手机号脱敏：138****8000（非 11 位手机号原样展示） */
+function maskPhone(phone) {
+  const text = String(phone || '')
+  return /^1[3-9]\d{9}$/.test(text) ? `${text.slice(0, 3)}****${text.slice(7)}` : text
+}
+
+const prefillAlertTitle = computed(() => {
+  if (!prefillVisible.value) return ''
+  if (prefill.name) {
+    return `已带入客户「${prefill.name}」（${maskPhone(prefill.phone)}），请选择车辆并填写成交价。`
+  }
+  return '请选择客户与在库车辆，填写成交价后保存。'
+})
+
+/** 去掉开单相关 query（保留其余参数），避免刷新后重复弹窗/重复提示 */
+function cleanCreateQuery() {
+  const keys = ['action', 'customerId', 'customerName', 'customerPhone', 'from']
+  if (!keys.some(key => route.query[key] !== undefined)) return
+  const next = { ...route.query }
+  keys.forEach(key => delete next[key])
+  router.replace({ path: route.path, query: next })
+}
+
+/**
+ * 读取 ?action=create：
+ * - 仅 SALES 可新建订单；其他角色手工拼参进入时忽略并提示；
+ * - 带 customerId 时打开弹窗并预选客户（不在前 200 条选项中时构造临时选项置顶）；
+ * - 无 customerId（首页快捷入口）打开空白弹窗，同样显示提示条。
+ */
+async function handleCreateQuery(force = false) {
+  if (route.query.action !== 'create') return
+  const customerId = route.query.customerId ? String(route.query.customerId) : ''
+  const customerName = String(route.query.customerName || '')
+  const customerPhone = String(route.query.customerPhone || '')
+  const key = `${customerId}|${customerName}|${customerPhone}`
+  if (!force && key === appliedCreateKey) return
+  appliedCreateKey = key
+
+  if (!isSales.value) {
+    notify.warning('仅销售顾问可新建订单')
+    appliedCreateKey = ''
+    cleanCreateQuery()
+    return
+  }
+
+  prefill.name = customerId ? customerName || '客户' : ''
+  prefill.phone = customerId ? customerPhone : ''
+  prefillVisible.value = true
+  resetCreateForm()
+  formVisible.value = true
+  await loadOptions()
+  if (customerId) {
+    if (!customers.value.some(item => String(item.id) === customerId)) {
+      customers.value = [
+        {
+          id: customerId,
+          name: customerName || '客户',
+          phone: customerPhone || ''
+        },
+        ...customers.value
+      ]
+    }
+    form.customerId = customerId
+  }
+}
+
+/** 新建弹窗关闭（保存成功 / 取消 / 关闭按钮）：清理 query，防止刷新再次弹窗 */
+function onFormClosed() {
+  if (route.query.action === 'create') cleanCreateQuery()
+  appliedCreateKey = ''
+  prefillVisible.value = false
+  prefill.name = ''
+  prefill.phone = ''
 }
 
 function openEdit(row) {
@@ -1236,20 +1289,23 @@ watch(
     dateRange.value = []
     pagination.pageNum = 1
     load()
-    if (audit) loadAuditCount()
   }
+)
+
+// 同组件内再次带 ?action=create 进入（首页快捷入口 / 客户详情开单）时生效
+watch(
+  () => [route.query.action, route.query.customerId],
+  () => handleCreateQuery()
 )
 
 // 消息跳转 /order/:id → 自动打开详情；列表页进入时加载列表数据
 onMounted(() => {
   load()
-  if (isAuditView.value) {
-    loadAuditCount()
-    loadSalesOptions()
-  }
+  if (isAuditView.value) loadSalesOptions()
   if (route.params.id) {
     openDetail({ id: route.params.id })
   }
+  handleCreateQuery()
 })
 </script>
 
