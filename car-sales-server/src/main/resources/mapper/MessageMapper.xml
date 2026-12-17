@@ -42,4 +42,14 @@
           AND is_read = 0
     </select>
 
+    <select id="countFollowUpDue" resultType="long">
+        SELECT COUNT(*)
+        FROM t_message
+        WHERE deleted = 0
+          AND event_type = #{eventType}
+          AND biz_type = #{bizType}
+          AND biz_id = #{customerId}
+          AND push_time &gt;= #{dueTime}
+    </select>
+
 </mapper>
