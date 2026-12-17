@@ -1,11 +1,34 @@
 <template>
-  <el-drawer v-model="visible" :title="drawerTitle" size="480px" @closed="onClosed">
-    <el-skeleton v-if="loading" :rows="8" animated />
+  <el-drawer
+    :model-value="modelValue"
+    size="480px"
+    :close-on-click-modal="false"
+    @update:model-value="val => emit('update:modelValue', val)"
+  >
+    <template #header>
+      <div class="drawer-head">
+        <span class="drawer-head__title">客户详情 · {{ detail?.name || customerName || '' }}</span>
+        <el-tag v-if="detail" :type="statusTagType(detail.status)" size="small">
+          {{ detail.statusName || detail.status }}
+        </el-tag>
+        <el-tag v-if="overdueDays > 0" class="tag-overdue" size="small">
+          逾期 {{ overdueDays }} 天
+        </el-tag>
+      </div>
+    </template>
 
-    <!-- 越权 / 不存在 / 加载失败：给明确提示，不留空白页 -->
-    <el-empty v-else-if="errorText" :description="errorText" :image-size="72">
-      <div class="text-muted drawer-tip">如确认有权限，请联系管理员核对该客户是否已删除。</div>
-    </el-empty>
+    <!-- 详情加载：先占位，避免抽屉空白 -->
+    <el-skeleton v-if="detailLoading" :rows="6" animated />
+
+    <!-- 详情失败：保留重试，不与空态混用 -->
+    <div v-else-if="detailError" class="state-block">
+      <el-icon class="state-block__icon"><WarningFilled /></el-icon>
+      <div class="state-block__title">客户详情加载失败</div>
+      <div class="state-block__desc">请检查网络后重试</div>
+      <div class="state-block__actions">
+        <el-button type="primary" :icon="Refresh" @click="loadAll(customerId)">重试</el-button>
+      </div>
+    </div>
 
     <template v-else-if="detail">
       <el-descriptions :column="1" border size="small">
@@ -23,12 +46,14 @@
           detail.statusName || detail.status
         }}</el-descriptions-item>
         <el-descriptions-item label="归属销售">{{ detail.salesName || '-' }}</el-descriptions-item>
-        <el-descriptions-item label="下次跟进">{{
-          formatDate(detail.nextFollowTime, true)
-        }}</el-descriptions-item>
-        <el-descriptions-item label="创建时间">{{
-          formatDate(detail.createTime, true)
-        }}</el-descriptions-item>
+        <el-descriptions-item label="下次跟进">
+          <span :class="{ 'text-danger': overdueDays > 0 }">
+            {{ formatDate(detail.nextFollowTime, true) }}
+          </span>
+        </el-descriptions-item>
+        <el-descriptions-item label="创建时间">
+          {{ formatDate(detail.createTime, true) }}
+        </el-descriptions-item>
         <el-descriptions-item v-if="detail.remark" label="备注">{{
           detail.remark
         }}</el-descriptions-item>
@@ -104,7 +129,14 @@
           </el-form-item>
         </el-form>
 
-        <el-timeline v-if="followUps.length" class="follow-timeline">
+        <el-skeleton v-if="followLoading && !followUps.length" :rows="3" animated />
+
+        <div v-else-if="followError" class="follow-error">
+          <span>跟进记录加载失败</span>
+          <el-button link type="primary" @click="loadFollowUps">重试</el-button>
+        </div>
+
+        <el-timeline v-else-if="followUps.length" class="follow-timeline">
           <el-timeline-item
             v-for="f in followUps"
             :key="f.id"
@@ -121,7 +153,20 @@
             </div>
           </el-timeline-item>
         </el-timeline>
+
         <el-empty v-else description="暂无跟进记录" :image-size="60" />
+      </div>
+    </template>
+
+    <template #footer>
+      <div class="drawer-footer">
+        <span v-if="canCreateOrder" class="drawer-footer__hint">将自动带入客户信息</span>
+        <div class="drawer-footer__actions">
+          <el-button @click="emit('update:modelValue', false)">关闭</el-button>
+          <el-button v-if="canCreateOrder" type="primary" :icon="Plus" @click="goCreateOrder">
+            为客户开单
+          </el-button>
+        </div>
       </div>
     </template>
   </el-drawer>
@@ -129,21 +174,18 @@
 
 <script setup>
 /**
- * 客户详情抽屉（客户档案页与消息落地页共用）。
+ * 客户详情抽屉（列表页与后续 /customer/:id 深链共用）。
  *
- * 行为与抽取前客户页抽屉一致：客户资料 + 跟进记录时间线 + 新增跟进；
- * 参数化后由父级通过 `v-model` + `customer-id` 控制打开对象。
- *
- * 权限（CLAUDE.md 1.4 / 需求 3.2）：
- * - `STOCK` 不得请求 `/customers/{id}/follow-ups`（会 403），详情 VO 已内嵌 `followUps`，
- *   该角色直接用内嵌数据渲染；
- * - 详情本身越权/不存在时在抽屉内给出提示，不留空白页（错误提示已由 axios 拦截器统一弹出）。
+ * 结构：页头（姓名 + 状态 + 逾期标签）/ 客户信息 / 跟进记录（时间线 + 新增表单）/ 底部固定操作栏。
+ * 「为客户开单」仅对 SALES 且为本人客户展示：ADMIN 无创建订单权限（后端仅 SALES），
+ * 不显示按钮，避免点击后报错。点击后关闭抽屉并带客户信息跳订单页（预填由订单页承接，
+ * 本组件不直接写订单表单，避免与订单页并行改动冲突）。
  */
 import { computed, reactive, ref, watch } from 'vue'
-import { Plus } from '@element-plus/icons-vue'
+import { useRouter } from 'vue-router'
+import { Plus, Refresh, WarningFilled } from '@element-plus/icons-vue'
 import { getCustomer, listFollowUps, addFollowUp } from '@/api/customer'
 import { useDict } from '@/composables/useDict'
-import { useSplitDateTime } from '@/composables/useSplitDateTime'
 import { notify } from '@/utils/ui'
 import { rules } from '@/utils/validate'
 import { formatDate } from '@/utils'
@@ -151,100 +193,108 @@ import { useUserStore } from '@/store/user'
 import { DICT_CODE, ROLE } from '@/utils/constants'
 
 const props = defineProps({
-  /** 抽屉显隐（v-model） */
+  /** 抽屉可见性（v-model） */
   modelValue: { type: Boolean, default: false },
-  /** 目标客户 ID；为空时不加载 */
-  customerId: { type: [String, Number], default: '' }
+  /** 客户 ID */
+  customerId: { type: [Number, String], default: null },
+  /** 列表行上的姓名，详情未返回时用于页头占位 */
+  customerName: { type: String, default: '' }
 })
-const emit = defineEmits(['update:modelValue'])
 
-const { options: followWayOptions } = useDict(DICT_CODE.FOLLOW_WAY)
+const emit = defineEmits(['update:modelValue', 'changed'])
+
+const router = useRouter()
 const userStore = useUserStore()
+const { options: followWayOptions } = useDict(DICT_CODE.FOLLOW_WAY)
 
-/** 跟进记录查询权限：STOCK 不在允许名单内 */
-const canQueryFollowUps = computed(() => userStore.hasRole([ROLE.ADMIN, ROLE.SALES, ROLE.FINANCE]))
-
-const visible = computed({
-  get: () => props.modelValue,
-  set: value => emit('update:modelValue', value)
-})
-
-const loading = ref(false)
-const errorText = ref('')
 const detail = ref(null)
+const detailLoading = ref(false)
+const detailError = ref(false)
+
 const followUps = ref([])
+const followLoading = ref(false)
+const followError = ref(false)
 
-const drawerTitle = computed(() =>
-  detail.value?.name ? `客户详情 - ${detail.value.name}` : '客户详情'
-)
-
-// ---------------- 跟进表单 ----------------
 const followFormVisible = ref(false)
 const followSubmitting = ref(false)
 const followFormRef = ref(null)
 const followForm = reactive({ followWay: '', content: '', nextFollowTime: '' })
+const followNextDate = ref('')
+const followNextTime = ref('')
 const followRules = {
   followWay: [rules.required('请选择跟进方式', 'change')],
   content: [rules.required('请输入跟进内容')]
 }
-const {
-  date: followNextDate,
-  time: followNextTime,
-  sync: syncFollowSplit
-} = useSplitDateTime(followForm, 'nextFollowTime')
 
-/** 加载客户详情；越权/不存在时转成抽屉内提示 */
-async function loadDetail(id) {
-  loading.value = true
-  errorText.value = ''
-  detail.value = null
-  followUps.value = []
-  let loaded = false
-  try {
-    const res = await getCustomer(id)
-    const data = res?.data || null
-    if (!data) {
-      errorText.value = '未找到该客户'
-      return
-    }
-    detail.value = data
-    loaded = true
-  } catch (err) {
-    const status = err?.response?.status
-    errorText.value =
-      status === 403
-        ? '无权限查看该客户详情'
-        : status === 404
-          ? '客户不存在或已被删除'
-          : '客户详情加载失败，请稍后重试'
-  } finally {
-    loading.value = false
-  }
-  // 跟进记录单独加载：失败不让客户资料一起消失（错误提示已由拦截器弹出）
-  if (loaded) {
-    try {
-      await loadFollowUps(id)
-    } catch {
-      followUps.value = detail.value?.followUps || []
-    }
-  }
+/** 下次跟进拆成「日期 + 时分秒」两个控件，选择结果拼回 nextFollowTime */
+watch([followNextDate, followNextTime], ([d, t]) => {
+  followForm.nextFollowTime = d ? `${d} ${t || '00:00:00'}` : ''
+})
+
+function statusTagType(status) {
+  return { 1: 'primary', 2: 'success', 3: 'info' }[status] || 'info'
 }
 
-async function loadFollowUps(customerId) {
-  if (!canQueryFollowUps.value) {
-    // STOCK：不能调跟进记录接口，用详情 VO 内嵌的 followUps
-    followUps.value = detail.value?.followUps || []
-    return
+/** 逾期天数（仅跟进中参与计算；已成交/已流失永不标逾期） */
+const overdueDays = computed(() => {
+  const row = detail.value
+  if (!row || row.status !== 1) return 0
+  const text = formatDate(row.nextFollowTime, true)
+  if (text === '-') return 0
+  const today = new Date()
+  today.setHours(0, 0, 0, 0)
+  const target = new Date(`${text.slice(0, 10)}T00:00:00`)
+  const days = Math.round((today.getTime() - target.getTime()) / 86400000)
+  return days > 0 ? days : 0
+})
+
+/** 仅 SALES 且为本人客户可开单；ADMIN 后端无创建订单权限 */
+const canCreateOrder = computed(() => {
+  const row = detail.value
+  if (userStore.role !== ROLE.SALES || !row) return false
+  return String(row.salesId ?? '') === String(userStore.userId)
+})
+
+async function loadAll(id) {
+  if (!id) return
+  detail.value = null
+  detailError.value = false
+  detailLoading.value = true
+  followUps.value = []
+  followError.value = false
+  followFormVisible.value = false
+  try {
+    const res = await getCustomer(id)
+    detail.value = res?.data || null
+  } catch {
+    // 拦截器已提示，这里只区分「详情失败」与「跟进记录失败」
+    detailError.value = true
+  } finally {
+    detailLoading.value = false
   }
-  const res = await listFollowUps(customerId)
-  followUps.value = res?.data || []
+  if (!detailError.value) await loadFollowUps()
+}
+
+async function loadFollowUps() {
+  if (!props.customerId) return
+  followLoading.value = true
+  followError.value = false
+  try {
+    const res = await listFollowUps(props.customerId)
+    followUps.value = res?.data || []
+  } catch {
+    followError.value = true
+  } finally {
+    followLoading.value = false
+  }
 }
 
 function toggleFollowForm() {
   followFormVisible.value = !followFormVisible.value
   if (followFormVisible.value) {
     Object.assign(followForm, { followWay: '', content: '', nextFollowTime: '' })
-    syncFollowSplit()
+    followNextDate.value = ''
+    followNextTime.value = ''
   }
 }
 
@@ -257,7 +307,9 @@ async function submitFollow() {
     await addFollowUp(detail.value.id, followForm)
     notify.success('跟进已登记')
     followFormVisible.value = false
-    await loadDetail(detail.value.id)
+    await loadAll(detail.value.id)
+    // 新增跟进会回写客户下次跟进时间，通知列表刷新
+    emit('changed')
   } catch {
     // 拦截器已提示
   } finally {
@@ -265,28 +317,74 @@ async function submitFollow() {
   }
 }
 
-function onClosed() {
-  detail.value = null
-  followUps.value = []
-  errorText.value = ''
-  followFormVisible.value = false
-  followFormRef.value?.clearValidate()
+/** 为客户开单：只经路由 query 传递，订单页负责预填（本任务不改订单页） */
+function goCreateOrder() {
+  const row = detail.value
+  if (!row) return
+  emit('update:modelValue', false)
+  router.push({
+    path: '/order/list',
+    query: {
+      action: 'create',
+      customerId: String(row.id),
+      customerName: row.name,
+      customerPhone: row.phone,
+      from: 'customer'
+    }
+  })
 }
 
-// 打开或切换客户时重新加载（父级通常先设置 customerId 再打开抽屉）
 watch(
   () => [props.modelValue, props.customerId],
-  ([open, id]) => {
-    if (open && id !== '' && id !== null && id !== undefined) loadDetail(id)
+  ([visible, id], oldValue) => {
+    const wasVisible = oldValue?.[0]
+    if (visible && (id || id === 0)) {
+      // 同一客户重复打开或换了客户都重新拉取，不复用上一次的失败态
+      if (!wasVisible || oldValue?.[1] !== id) loadAll(id)
+    }
+    if (!visible) {
+      detail.value = null
+      detailError.value = false
+      followUps.value = []
+      followError.value = false
+      followFormVisible.value = false
+    }
   },
   { immediate: true }
 )
 </script>
 
 <style scoped lang="scss">
-.drawer-tip {
-  margin-top: 8px;
-  font-size: 12px;
+@use '@/assets/styles/variables.scss' as *;
+
+.drawer-head {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+
+  &__title {
+    font-size: 15px;
+    font-weight: 600;
+    color: $ink;
+  }
+}
+
+.drawer-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+
+  &__hint {
+    font-size: 12px;
+    color: $ink-2;
+  }
+
+  &__actions {
+    display: flex;
+    gap: 8px;
+    margin-left: auto;
+  }
 }
 
 .follow-section {
@@ -294,23 +392,36 @@ watch(
 
   &__header {
     display: flex;
-    justify-content: space-between;
     align-items: center;
+    justify-content: space-between;
     margin-bottom: 12px;
   }
 
   &__title {
     font-size: 14px;
     font-weight: 600;
-    color: #303133;
+    color: $ink;
   }
 }
 
 .follow-form {
   padding: 12px;
   margin-bottom: 12px;
-  background-color: #f5f7fa;
-  border-radius: 4px;
+  background-color: $paper-2;
+  border: 1px solid $line;
+  border-radius: $radius;
+}
+
+.follow-error {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 10px 12px;
+  font-size: 12px;
+  color: $ink-2;
+  background-color: $paper-2;
+  border: 1px dashed $line;
+  border-radius: $radius;
 }
 
 .follow-timeline {
@@ -319,19 +430,19 @@ watch(
 
 .follow-item {
   display: flex;
-  align-items: center;
   gap: 8px;
+  align-items: center;
 
   &__sales {
     font-size: 12px;
-    color: #909399;
+    color: $muted;
   }
 
   &__content {
     margin-top: 4px;
     font-size: 13px;
     line-height: 1.6;
-    color: #303133;
+    color: $ink;
     white-space: pre-wrap;
   }
 
