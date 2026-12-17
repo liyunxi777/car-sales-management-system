@@ -133,6 +133,27 @@
             </el-tooltip>
           </template>
         </el-table-column>
+        <template #empty>
+          <ListState
+            :error="error"
+            :loaded="loaded"
+            :title="hasFilter ? '没有找到符合条件的车型' : '还没有车型'"
+            :description="hasFilter ? '试试调整品牌、车型名称或状态' : '新增车型后即可录入车辆档案'"
+            error-desc="车型列表加载失败，请检查网络后重试"
+            @retry="load"
+          >
+            <el-button v-if="hasFilter" @click="reset">清空筛选</el-button>
+            <el-button
+              v-else
+              v-permission="[ROLE.ADMIN]"
+              type="primary"
+              :icon="Plus"
+              @click="openCreate"
+            >
+              新增车型
+            </el-button>
+          </ListState>
+        </template>
       </el-table>
 
       <div class="pagination-bar">
@@ -250,6 +271,7 @@ import { deepClone, formatMoney } from '@/utils'
 import { rules } from '@/utils/validate'
 import { DICT_CODE, ROLE } from '@/utils/constants'
 import { useUserStore } from '@/store/user'
+import ListState from '@/components/ListState.vue'
 
 const props = defineProps({
   /** 父级 Tab 是否切到本面板，用于切回时刷新品牌下拉 */
@@ -264,6 +286,8 @@ const { options: statusOptions } = useDict(DICT_CODE.ENABLE_STATUS)
 const {
   tableData,
   loading,
+  error,
+  loaded,
   query,
   pagination,
   load,
@@ -273,6 +297,8 @@ const {
   handleSizeChange,
   reloadAfterRemove
 } = usePagination(pageVehicleModels, { brandId: '', keyword: '', status: '' })
+
+const hasFilter = computed(() => Boolean(query.brandId || query.keyword) || query.status !== '')
 
 const brandOptions = ref([])
 const formVisible = ref(false)

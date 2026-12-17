@@ -84,6 +84,21 @@
           >
         </template>
       </el-table-column>
+      <template #empty>
+        <ListState
+          :error="error"
+          :loaded="loaded"
+          :title="hasFilter ? '没有找到符合条件的合同' : '暂无购车合同'"
+          :description="hasFilter ? '试试调整关键字或筛选条件' : '登记合同后会显示在这里'"
+          error-desc="合同列表加载失败，请检查网络后重试"
+          @retry="doSearch"
+        >
+          <el-button v-if="hasFilter" @click="doReset">清空筛选</el-button>
+          <el-button v-else-if="isSales || isAdmin" type="primary" @click="openCreate">
+            登记合同
+          </el-button>
+        </ListState>
+      </template>
     </el-table>
 
     <!-- 分页 -->
@@ -213,6 +228,7 @@ import {
   deleteContract
 } from '@/api/contract'
 import { pageOrders } from '@/api/order'
+import ListState from '@/components/ListState.vue'
 
 const userStore = useUserStore()
 const isAdmin = computed(() => userStore.isAdmin)
@@ -222,8 +238,22 @@ const { options: statusOptions } = useDict(DICT_CODE.CONTRACT_STATUS)
 
 const startDate = ref('')
 const endDate = ref('')
-const { tableData, loading, query, pagination, load, reset, handlePageChange, handleSizeChange } =
-  usePagination(pageContracts, { keyword: '', status: '' })
+const {
+  tableData,
+  loading,
+  error,
+  loaded,
+  query,
+  pagination,
+  load,
+  reset,
+  handlePageChange,
+  handleSizeChange
+} = usePagination(pageContracts, { keyword: '', status: '' })
+
+const hasFilter = computed(
+  () => Boolean(query.keyword || query.status) || Boolean(startDate.value || endDate.value)
+)
 
 function doSearch() {
   pagination.pageNum = 1
@@ -371,7 +401,9 @@ onMounted(() => {
 })
 </script>
 
-<style scoped>
+<style scoped lang="scss">
+@use '@/assets/styles/variables.scss' as *;
+
 /* 搜索区：横向排列 + 控件固定宽度（避免 el-input/el-select 默认 width:100% 撑满整行） */
 .search-bar {
   display: flex;
@@ -395,7 +427,7 @@ onMounted(() => {
 }
 
 .date-range__sep {
-  color: #909399;
+  color: $muted;
   font-size: 13px;
 }
 </style>

@@ -79,6 +79,18 @@
         <el-table-column label="回访时间" width="150">
           <template #default="{ row }">{{ formatDate(row.visitTime, true) }}</template>
         </el-table-column>
+        <template #empty>
+          <ListState
+            :error="error"
+            :loaded="loaded"
+            :title="hasFilter ? '没有符合条件的回访记录' : '暂无回访记录'"
+            :description="hasFilter ? '试试调整满意度或回访时间' : '登记回访后会显示在这里'"
+            error-desc="回访记录加载失败，请检查网络后重试"
+            @retry="doSearch"
+          >
+            <el-button v-if="hasFilter" @click="doReset">清空筛选</el-button>
+          </ListState>
+        </template>
       </el-table>
 
       <div class="pagination-bar">
@@ -102,13 +114,14 @@
  * 售后回访 - 回访记录页（需求 5.7，FR-7.4）。
  * 只读列表：按满意度、回访时间筛选。登记回访从「回访任务」页发起。
  */
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { Refresh, Search } from '@element-plus/icons-vue'
 import { pageRevisitRecords } from '@/api/revisit'
 import { usePagination } from '@/composables/usePagination'
 import { useDict } from '@/composables/useDict'
 import { formatDate } from '@/utils'
 import { DICT_CODE } from '@/utils/constants'
+import ListState from '@/components/ListState.vue'
 
 const { options: satisfactionOptions } = useDict(DICT_CODE.SATISFACTION)
 
@@ -118,6 +131,8 @@ const endDate = ref('')
 const {
   tableData,
   loading,
+  error,
+  loaded,
   query,
   pagination,
   load,
@@ -130,6 +145,10 @@ const {
   visitTimeStart: '',
   visitTimeEnd: ''
 })
+
+const hasFilter = computed(
+  () => query.satisfaction !== '' || Boolean(query.visitTimeStart || query.visitTimeEnd)
+)
 
 function syncDateRange() {
   query.visitTimeStart = startDate.value || ''
@@ -153,7 +172,9 @@ onMounted(() => {
 })
 </script>
 
-<style scoped>
+<style scoped lang="scss">
+@use '@/assets/styles/variables.scss' as *;
+
 .search-bar {
   display: flex;
   flex-wrap: wrap;
@@ -169,7 +190,7 @@ onMounted(() => {
   &__label {
     flex-shrink: 0;
     font-size: 14px;
-    color: #4d545d;
+    color: $ink-2;
   }
 }
 
@@ -180,7 +201,7 @@ onMounted(() => {
 }
 
 .date-range__sep {
-  color: #909399;
+  color: $muted;
   font-size: 13px;
 }
 </style>

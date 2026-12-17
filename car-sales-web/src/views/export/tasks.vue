@@ -83,6 +83,19 @@
             </el-tooltip>
           </template>
         </el-table-column>
+        <template #empty>
+          <ListState
+            :error="error"
+            :loaded="loaded"
+            :title="hasFilter ? '没有符合条件的导出任务' : '暂无导出任务'"
+            :description="hasFilter ? '试试调整报表类型或状态' : '创建导出后可在本页下载文件'"
+            error-desc="导出记录加载失败，请检查网络后重试"
+            @retry="load"
+          >
+            <el-button v-if="hasFilter" @click="reset">清空筛选</el-button>
+            <el-button v-else type="primary" @click="openCreate">新建导出</el-button>
+          </ListState>
+        </template>
       </el-table>
 
       <div class="pagination-bar">
@@ -137,7 +150,7 @@
  * 导出记录页（需求 5.10，FR-10.9 / FR-10.10）。
  * 权限：ADMIN/FINANCE/STOCK（路由 meta 控制，报表级权限后端校验）。
  */
-import { onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { Download, Refresh, RefreshRight, Search } from '@element-plus/icons-vue'
 import { pageExportTasks, createExportTask, downloadExportFile } from '@/api/exportTask'
 import { usePagination } from '@/composables/usePagination'
@@ -145,6 +158,7 @@ import { useDict } from '@/composables/useDict'
 import { downloadBlob, resolveFilename, notify } from '@/utils/ui'
 import { rules } from '@/utils/validate'
 import { DICT_CODE } from '@/utils/constants'
+import ListState from '@/components/ListState.vue'
 
 const { options: reportTypeOptions } = useDict(DICT_CODE.REPORT_TYPE)
 const { options: statusOptions } = useDict(DICT_CODE.EXPORT_STATUS)
@@ -152,6 +166,8 @@ const { options: statusOptions } = useDict(DICT_CODE.EXPORT_STATUS)
 const {
   tableData,
   loading,
+  error,
+  loaded,
   query,
   pagination,
   load,
@@ -160,6 +176,8 @@ const {
   handlePageChange,
   handleSizeChange
 } = usePagination(pageExportTasks, { reportType: '', status: '' })
+
+const hasFilter = computed(() => Boolean(query.reportType) || query.status !== '')
 
 function statusTagType(status) {
   return { 1: 'warning', 2: 'success', 3: 'danger' }[status] || 'info'

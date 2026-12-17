@@ -84,6 +84,21 @@
         <el-table-column label="下次跟进" width="150">
           <template #default="{ row }">{{ formatDate(row.nextFollowTime, true) }}</template>
         </el-table-column>
+        <template #empty>
+          <ListState
+            :error="error"
+            :loaded="loaded"
+            :title="hasFilter ? '没有符合筛选条件的跟进记录' : '暂无跟进记录'"
+            :description="
+              hasFilter ? '试试调整客户、跟进方式或时间范围' : '在客户详情中登记跟进后会显示在这里'
+            "
+            error-desc="跟进记录加载失败，请检查网络后重试"
+            @retry="doSearch"
+          >
+            <el-button v-if="hasFilter" @click="doReset">清空筛选</el-button>
+            <el-button v-else @click="router.push('/customer/list')">前往客户档案</el-button>
+          </ListState>
+        </template>
       </el-table>
 
       <div class="pagination-bar">
@@ -108,7 +123,8 @@
  * 只读列表：跨客户展示全部跟进记录；新增跟进从「客户档案」详情发起。
  * 权限：ADMIN/FINANCE 查全部，SALES 查本人（服务端强制）；STOCK 无入口。
  */
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import { Refresh, Search } from '@element-plus/icons-vue'
 import { pageFollowUps } from '@/api/customer'
 import { pageEmployees } from '@/api/employee'
@@ -117,7 +133,9 @@ import { useDict } from '@/composables/useDict'
 import { useUserStore } from '@/store/user'
 import { formatDate } from '@/utils'
 import { DICT_CODE } from '@/utils/constants'
+import ListState from '@/components/ListState.vue'
 
+const router = useRouter()
 const userStore = useUserStore()
 
 const { options: followWayOptions } = useDict(DICT_CODE.FOLLOW_WAY)
@@ -128,6 +146,8 @@ const salesOptions = ref([])
 const {
   tableData,
   loading,
+  error,
+  loaded,
   query,
   pagination,
   load,
@@ -142,6 +162,12 @@ const {
   followTimeStart: '',
   followTimeEnd: ''
 })
+
+const hasFilter = computed(
+  () =>
+    Boolean(query.keyword || query.followWay || query.salesId) ||
+    Boolean(query.followTimeStart || query.followTimeEnd)
+)
 
 /** 跟进人下拉（仅管理员可调员工接口） */
 async function loadSalesOptions() {

@@ -84,6 +84,20 @@
             </el-button>
           </template>
         </el-table-column>
+        <template #empty>
+          <ListState
+            :error="error"
+            :loaded="loaded"
+            :title="hasFilter ? '没有符合条件的回访任务' : '暂无回访任务'"
+            :description="
+              hasFilter ? '试试调整任务状态或计划回访日期' : '交车登记后会自动生成待回访任务'
+            "
+            error-desc="回访任务加载失败，请检查网络后重试"
+            @retry="doSearch"
+          >
+            <el-button v-if="hasFilter" @click="doReset">清空筛选</el-button>
+          </ListState>
+        </template>
       </el-table>
 
       <div class="pagination-bar">
@@ -241,7 +255,7 @@
  * 售后回访 - 回访任务页（需求 5.7，FR-7.3 / FR-7.4 / FR-7.5）。
  * 权限：查询 ADMIN/SALES/FINANCE（SALES 本人）；登记回访/关闭 ADMIN/SALES。
  */
-import { onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { CircleCheck, Plus, Refresh, Search } from '@element-plus/icons-vue'
 import { pageRevisitTasks, getRevisitTask, addRevisitRecord, closeRevisitTask } from '@/api/revisit'
@@ -251,6 +265,7 @@ import { confirmRun, notify } from '@/utils/ui'
 import { rules } from '@/utils/validate'
 import { deepClone, formatDate } from '@/utils'
 import { DICT_CODE, ROLE } from '@/utils/constants'
+import ListState from '@/components/ListState.vue'
 
 const { options: statusOptions } = useDict(DICT_CODE.VISIT_TASK_STATUS)
 const { options: visitTypeOptions } = useDict(DICT_CODE.VISIT_TYPE)
@@ -263,6 +278,8 @@ const endDate = ref('')
 const {
   tableData,
   loading,
+  error,
+  loaded,
   query,
   pagination,
   load,
@@ -271,6 +288,10 @@ const {
   handlePageChange,
   handleSizeChange
 } = usePagination(pageRevisitTasks, { status: '', planDateStart: '', planDateEnd: '' })
+
+const hasFilter = computed(
+  () => query.status !== '' || Boolean(query.planDateStart || query.planDateEnd)
+)
 
 // 覆盖 search/reset：把两个独立日期框的值同步到 query
 function syncDateRange() {
@@ -378,11 +399,13 @@ onMounted(() => {
 </script>
 
 <style scoped lang="scss">
+@use '@/assets/styles/variables.scss' as *;
+
 .section-title {
   margin: 20px 0 12px;
   font-size: 14px;
   font-weight: 600;
-  color: #303133;
+  color: $ink;
 }
 
 .revisit-form {
@@ -408,7 +431,7 @@ onMounted(() => {
     margin-top: 6px;
     font-size: 13px;
     line-height: 1.6;
-    color: #303133;
+    color: $ink;
     white-space: pre-wrap;
   }
 
@@ -433,7 +456,7 @@ onMounted(() => {
   &__label {
     flex-shrink: 0;
     font-size: 14px;
-    color: #4d545d;
+    color: $ink-2;
   }
 }
 
@@ -444,7 +467,7 @@ onMounted(() => {
 }
 
 .date-range__sep {
-  color: #909399;
+  color: $muted;
   font-size: 13px;
 }
 </style>

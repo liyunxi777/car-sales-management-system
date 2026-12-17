@@ -93,6 +93,27 @@
             </el-tooltip>
           </template>
         </el-table-column>
+        <template #empty>
+          <ListState
+            :error="error"
+            :loaded="loaded"
+            :title="hasFilter ? '没有找到符合条件的品牌' : '还没有品牌'"
+            :description="hasFilter ? '试试调整品牌名称或状态' : '新增品牌后即可维护旗下车型'"
+            error-desc="品牌列表加载失败，请检查网络后重试"
+            @retry="load"
+          >
+            <el-button v-if="hasFilter" @click="reset">清空筛选</el-button>
+            <el-button
+              v-else
+              v-permission="[ROLE.ADMIN]"
+              type="primary"
+              :icon="Plus"
+              @click="openCreate"
+            >
+              新增品牌
+            </el-button>
+          </ListState>
+        </template>
       </el-table>
 
       <div class="pagination-bar">
@@ -164,6 +185,7 @@ import { confirmRun, notify } from '@/utils/ui'
 import { deepClone } from '@/utils'
 import { DICT_CODE, ROLE } from '@/utils/constants'
 import { useUserStore } from '@/store/user'
+import ListState from '@/components/ListState.vue'
 
 const userStore = useUserStore()
 const isAdmin = computed(() => userStore.isAdmin)
@@ -173,6 +195,8 @@ const { options: statusOptions } = useDict(DICT_CODE.ENABLE_STATUS)
 const {
   tableData,
   loading,
+  error,
+  loaded,
   query,
   pagination,
   load,
@@ -182,6 +206,8 @@ const {
   handleSizeChange,
   reloadAfterRemove
 } = usePagination(pageBrands, { keyword: '', status: '' })
+
+const hasFilter = computed(() => Boolean(query.keyword) || query.status !== '')
 
 const formVisible = ref(false)
 const formMode = ref('create')

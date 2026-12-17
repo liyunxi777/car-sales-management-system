@@ -66,6 +66,21 @@
             <el-button link type="primary" @click="openMessage(row)">查看</el-button>
           </template>
         </el-table-column>
+        <template #empty>
+          <ListState
+            :error="error"
+            :loaded="loaded"
+            :title="hasFilter ? '没有符合筛选条件的消息' : '暂无消息'"
+            :description="
+              hasFilter ? '试试调整事件类型或已读状态' : '订单审核、收款、回访等动态会在这里通知你'
+            "
+            error-desc="消息列表加载失败，请检查网络后重试"
+            @retry="load"
+          >
+            <el-button v-if="hasFilter" @click="reset">清空筛选</el-button>
+            <el-button v-else @click="router.push('/dashboard')">返回首页</el-button>
+          </ListState>
+        </template>
       </el-table>
 
       <div class="pagination-bar">
@@ -98,6 +113,7 @@ import { useDict } from '@/composables/useDict'
 import { useMessageStore } from '@/store/message'
 import { notify } from '@/utils/ui'
 import { DICT_CODE } from '@/utils/constants'
+import ListState from '@/components/ListState.vue'
 
 const router = useRouter()
 const messageStore = useMessageStore()
@@ -106,6 +122,8 @@ const { options: eventOptions } = useDict(DICT_CODE.EVENT_TYPE)
 const {
   tableData,
   loading,
+  error,
+  loaded,
   query,
   pagination,
   load,
@@ -114,6 +132,10 @@ const {
   handlePageChange,
   handleSizeChange
 } = usePagination(pageMessages, { eventType: '', isRead: '' })
+
+const hasFilter = computed(
+  () => Boolean(query.eventType) || query.isRead === 0 || query.isRead === 1
+)
 
 // 事件类型编码 → 中文名映射
 const eventLabelMap = computed(() => {

@@ -143,6 +143,28 @@
             </div>
           </template>
         </el-table-column>
+        <template #empty>
+          <ListState
+            :error="error"
+            :loaded="loaded"
+            :title="emptyTitle"
+            :description="emptyDesc"
+            error-desc="车辆列表加载失败，请检查网络后重试"
+            @retry="load"
+          >
+            <el-button v-if="isStockView" @click="goArchiveList">查看车辆档案</el-button>
+            <el-button v-else-if="hasFilter" @click="reset">清空筛选</el-button>
+            <el-button
+              v-else
+              v-permission="[ROLE.ADMIN, ROLE.STOCK]"
+              type="primary"
+              :icon="Plus"
+              @click="openCreate"
+            >
+              新增入库
+            </el-button>
+          </ListState>
+        </template>
       </el-table>
 
       <div class="pagination-bar">
@@ -289,7 +311,7 @@
  * 权限：查询四角色；新增/编辑 ADMIN、STOCK；删除 ADMIN（后端双重校验）。
  */
 import { computed, onMounted, reactive, ref } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { Plus, Refresh, Search } from '@element-plus/icons-vue'
 import {
   pageVehicles,
@@ -305,8 +327,10 @@ import { confirmRun, notify } from '@/utils/ui'
 import { rules } from '@/utils/validate'
 import { deepClone, formatDate, formatMoney } from '@/utils'
 import { DICT_CODE, ROLE } from '@/utils/constants'
+import ListState from '@/components/ListState.vue'
 
 const route = useRoute()
+const router = useRouter()
 
 /**
  * 库存查询视图（路由 meta.stockView）：默认筛「在库」、突出汇总、只读（仅详情）。
@@ -321,6 +345,8 @@ const { options: gearboxOptions } = useDict(DICT_CODE.GEARBOX_TYPE)
 const {
   tableData,
   loading,
+  error,
+  loaded,
   query,
   pagination,
   load,
@@ -335,6 +361,26 @@ const {
   status: isStockView.value ? 1 : '', // 库存查询默认「在库」（VehicleStatus 1）
   vinCode: ''
 })
+
+const hasFilter = computed(
+  () => Boolean(query.brandId || query.modelId || query.vinCode) || query.status !== ''
+)
+
+const emptyTitle = computed(() => {
+  if (isStockView.value) return '当前没有在库车辆'
+  if (hasFilter.value) return '没有找到符合条件的车辆'
+  return '还没有车辆档案'
+})
+
+const emptyDesc = computed(() => {
+  if (isStockView.value) return '可切换车辆档案查看全部状态'
+  if (hasFilter.value) return '试试调整品牌、车型、状态或 VIN 条件'
+  return '新增入库后即可管理库存'
+})
+
+function goArchiveList() {
+  router.push('/vehicle/list')
+}
 
 const stockSummary = ref([])
 const brandOptions = ref([])
@@ -517,6 +563,8 @@ onMounted(() => {
 </script>
 
 <style scoped lang="scss">
+@use '@/assets/styles/variables.scss' as *;
+
 .summary-bar {
   display: flex;
   flex-wrap: wrap;
@@ -524,18 +572,18 @@ onMounted(() => {
   align-items: center;
   padding: 12px 16px;
   margin-bottom: 12px;
-  background-color: #fff;
-  border-radius: 4px;
+  background-color: $card;
+  border-radius: $radius;
 
   /* 库存查询视图：汇总条突出展示（FR-4.2 各车型在库数量汇总） */
   &--stock {
     padding: 16px;
-    border: 1px solid #e7e3d9;
-    background: linear-gradient(180deg, #fdfcf9, #fff);
+    border: 1px solid $line;
+    background: linear-gradient(180deg, $paper-2, $card);
 
     .summary-bar__title {
       font-size: 14px;
-      color: #1f242a;
+      color: $ink;
     }
 
     .summary-bar__tag {
@@ -547,7 +595,7 @@ onMounted(() => {
   &__title {
     font-size: 13px;
     font-weight: 600;
-    color: #606266;
+    color: $ink-2;
   }
 
   &__tag {

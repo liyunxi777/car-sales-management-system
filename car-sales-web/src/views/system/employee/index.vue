@@ -123,6 +123,19 @@
             </el-button>
           </template>
         </el-table-column>
+        <template #empty>
+          <ListState
+            :error="error"
+            :loaded="loaded"
+            :title="hasFilter ? '没有找到符合条件的员工' : '还没有员工'"
+            :description="hasFilter ? '试试调整关键词、角色或状态' : '新增员工后即可分配角色与账号'"
+            error-desc="员工列表加载失败，请检查网络后重试"
+            @retry="load"
+          >
+            <el-button v-if="hasFilter" @click="reset">清空筛选</el-button>
+            <el-button v-else type="primary" :icon="Plus" @click="openCreate">新增员工</el-button>
+          </ListState>
+        </template>
       </el-table>
 
       <div class="pagination-bar">
@@ -262,7 +275,7 @@
  * 本页刻意没有「删除」入口：FR-9.2 与 CLAUDE.md 3.5 要求离职置停用，
  * 历史订单/客户的归属人依赖员工 ID，删除会造成审计断裂。
  */
-import { onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { CopyDocument, Plus, Refresh, Search } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import {
@@ -279,6 +292,7 @@ import { rules } from '@/utils/validate'
 import { deepClone } from '@/utils'
 import { DICT_CODE, ROLE } from '@/utils/constants'
 import { useUserStore } from '@/store/user'
+import ListState from '@/components/ListState.vue'
 
 const userStore = useUserStore()
 
@@ -289,6 +303,8 @@ const { options: statusOptions } = useDict(DICT_CODE.EMPLOYEE_STATUS)
 const {
   tableData,
   loading,
+  error,
+  loaded,
   query,
   pagination,
   load,
@@ -297,6 +313,8 @@ const {
   handlePageChange,
   handleSizeChange
 } = usePagination(pageEmployees, { keyword: '', role: '', status: '' })
+
+const hasFilter = computed(() => Boolean(query.keyword || query.role) || query.status !== '')
 
 const formVisible = ref(false)
 const formMode = ref('create')
@@ -514,12 +532,12 @@ onMounted(load)
   align-items: center;
   padding: 12px;
   margin: 12px 0;
-  background-color: #f5f7fa;
-  border-radius: 4px;
+  background-color: $paper;
+  border-radius: $radius;
 
   &__label {
     font-size: 13px;
-    color: #606266;
+    color: $ink-2;
   }
 
   &__value {
@@ -530,8 +548,8 @@ onMounted(load)
     color: $color-primary;
     letter-spacing: 1px;
     user-select: all;
-    background-color: #fff;
-    border: 1px dashed #c0c4cc;
+    background-color: $card;
+    border: 1px dashed $line;
     border-radius: 3px;
   }
 }
