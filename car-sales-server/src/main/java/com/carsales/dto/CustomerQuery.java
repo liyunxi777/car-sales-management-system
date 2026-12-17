@@ -27,6 +27,9 @@ public class CustomerQuery extends PageQuery {
     /** 归属销售顾问 ID（ADMIN 筛选用） */
     private Long salesId;
 
+    /** 意向车型 ID（精确；首页车型维度下钻用） */
+    private Long modelId;
+
     /**
      * 跟进到期筛选：TODAY 今日待跟进 / OVERDUE 已逾期 / 空 不过滤（FR-3.6）。
      *

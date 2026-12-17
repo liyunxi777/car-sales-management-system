@@ -66,6 +66,9 @@
         <if test="q.salesId != null">
             AND c.sales_id = #{q.salesId}
         </if>
+        <if test="q.modelId != null">
+            AND c.intent_model_id = #{q.modelId}
+        </if>
         <!--
           跟进到期筛选（FR-3.6）：时间边界由 Service 按 Asia/Shanghai「今日」计算后传入，
           左闭右开；OVERDUE 只有上界。next_follow_time 为空表示尚未约定跟进时间，不进入提醒。
