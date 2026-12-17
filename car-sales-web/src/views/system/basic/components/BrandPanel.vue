@@ -160,7 +160,7 @@ import {
 } from '@/api/brandModel'
 import { usePagination } from '@/composables/usePagination'
 import { useDict } from '@/composables/useDict'
-import { confirmDanger, notify } from '@/utils/ui'
+import { confirmRun, notify } from '@/utils/ui'
 import { deepClone } from '@/utils'
 import { DICT_CODE, ROLE } from '@/utils/constants'
 import { useUserStore } from '@/store/user'
@@ -249,20 +249,17 @@ async function submitForm() {
 async function toggleStatus(row) {
   const disabling = row.status === 1
   try {
-    await confirmDanger(
+    await confirmRun(
       disabling
         ? `确认停用品牌「${row.brandName}」？停用不影响其下车型的启用状态。`
         : `确认启用品牌「${row.brandName}」？`,
+      async () => {
+        await patchBrandStatus(row.id, disabling ? 0 : 1)
+        notify.success(disabling ? '已停用' : '已启用')
+        load()
+      },
       { title: disabling ? '停用品牌' : '启用品牌' }
     )
-  } catch {
-    return
-  }
-
-  try {
-    await patchBrandStatus(row.id, disabling ? 0 : 1)
-    notify.success(disabling ? '已停用' : '已启用')
-    load()
   } catch {
     // 拦截器已提示
   }
@@ -271,17 +268,15 @@ async function toggleStatus(row) {
 /** 删除品牌（其下有车型时后端返回 3012） */
 async function removeBrand(row) {
   try {
-    await confirmDanger(`确认删除品牌「${row.brandName}」？删除后不可恢复。`, {
-      title: '删除品牌'
-    })
-  } catch {
-    return
-  }
-
-  try {
-    await deleteBrand(row.id)
-    notify.success('删除成功')
-    reloadAfterRemove()
+    await confirmRun(
+      `确认删除品牌「${row.brandName}」？删除后不可恢复。`,
+      async () => {
+        await deleteBrand(row.id)
+        notify.success('删除成功')
+        reloadAfterRemove()
+      },
+      { title: '删除品牌' }
+    )
   } catch {
     // 拦截器已提示
   }
