@@ -18,6 +18,12 @@ import java.util.List;
  */
 public interface CustomerService {
 
+    /** 跟进到期筛选：今日待跟进（[今日 00:00:00, 明日 00:00:00)） */
+    String FOLLOW_DUE_TODAY = "TODAY";
+
+    /** 跟进到期筛选：已逾期（< 今日 00:00:00） */
+    String FOLLOW_DUE_OVERDUE = "OVERDUE";
+
     /** 分页查询客户（SALES 服务端强制本人） */
     PageResult<CustomerVO> pageQuery(CustomerQuery query);
 

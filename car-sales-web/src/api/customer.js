@@ -12,9 +12,10 @@ import { compact } from '@/utils'
 // ---------------- 客户档案 ----------------
 
 /**
- * 客户分页列表（姓名/电话关键字、意向等级、状态、来源、归属销售筛选）。
+ * 客户分页列表（姓名/电话关键字、意向等级、状态、来源、归属销售、意向车型、跟进到期筛选）。
  * @param {{keyword?: string, intentLevel?: string, status?: number, source?: number,
- *          salesId?: number, pageNum: number, pageSize: number}} query
+ *          salesId?: number, modelId?: number, followDue?: string, pageNum: number,
+ *          pageSize: number}} query
  * @returns {Promise} data 为 PageResult<CustomerVO>
  */
 export function pageCustomers(query) {

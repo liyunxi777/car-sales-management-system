@@ -66,7 +66,31 @@
         <if test="q.salesId != null">
             AND c.sales_id = #{q.salesId}
         </if>
-        ORDER BY c.create_time DESC, c.id DESC
+        <if test="q.modelId != null">
+            AND c.intent_model_id = #{q.modelId}
+        </if>
+        <!--
+          跟进到期筛选（FR-3.6）：时间边界由 Service 按 Asia/Shanghai「今日」计算后传入，
+          左闭右开；OVERDUE 只有上界。next_follow_time 为空表示尚未约定跟进时间，不进入提醒。
+          status=1（跟进中）由 Service 强制，已成交/已流失不进入提醒。
+        -->
+        <if test="q.followDue != null and q.followDue != ''">
+            AND c.next_follow_time IS NOT NULL
+        </if>
+        <if test="followStart != null">
+            AND c.next_follow_time &gt;= #{followStart}
+        </if>
+        <if test="followEnd != null">
+            AND c.next_follow_time &lt; #{followEnd}
+        </if>
+        <choose>
+            <when test="q.followDue != null and q.followDue != ''">
+                ORDER BY c.next_follow_time ASC, c.id ASC
+            </when>
+            <otherwise>
+                ORDER BY c.create_time DESC, c.id DESC
+            </otherwise>
+        </choose>
     </select>
 
     <select id="selectCustomerDetail" resultMap="CustomerVoMap">

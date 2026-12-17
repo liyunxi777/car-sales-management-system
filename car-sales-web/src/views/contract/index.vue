@@ -202,7 +202,7 @@ import { useRoute } from 'vue-router'
 import { usePagination } from '@/composables/usePagination'
 import { useDict } from '@/composables/useDict'
 import { useUserStore } from '@/store/user'
-import { confirmDanger, notify } from '@/utils/ui'
+import { confirmRun, notify } from '@/utils/ui'
 import { formatMoney, formatDate } from '@/utils'
 import { DICT_CODE } from '@/utils/constants'
 import {
@@ -350,10 +350,15 @@ async function saveForm() {
 }
 
 async function doDelete(row) {
-  await confirmDanger(`确认删除合同 ${row.contractNo}？`, { confirmText: '删除' })
-  await deleteContract(row.id)
-  notify.success('删除成功')
-  await doSearch()
+  await confirmRun(
+    `确认删除合同 ${row.contractNo}？`,
+    async () => {
+      await deleteContract(row.id)
+      notify.success('删除成功')
+      await doSearch()
+    },
+    { confirmText: '删除' }
+  )
 }
 
 // 消息跳转 /contract/:id → 自动打开详情；列表页进入时加载列表数据

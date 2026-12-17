@@ -14,6 +14,19 @@
             @change="search"
           />
         </el-form-item>
+        <el-form-item label="跟进状态">
+          <el-select
+            v-model="query.followDue"
+            placeholder="全部"
+            clearable
+            style="width: 130px"
+            @change="onFollowDueChange"
+          >
+            <el-option label="全部" value="" />
+            <el-option label="今日待跟进" :value="FOLLOW_DUE.TODAY" />
+            <el-option label="已逾期" :value="FOLLOW_DUE.OVERDUE" />
+          </el-select>
+        </el-form-item>
         <el-form-item label="意向等级">
           <el-select
             v-model="query.intentLevel"
@@ -35,6 +48,7 @@
             v-model="query.status"
             placeholder="全部"
             clearable
+            :disabled="Boolean(query.followDue)"
             style="width: 120px"
             @change="search"
           >
@@ -75,9 +89,16 @@
         </el-form-item>
         <el-form-item>
           <el-button type="primary" :icon="Search" @click="search">查询</el-button>
-          <el-button :icon="Refresh" @click="reset">重置</el-button>
+          <el-button :icon="Refresh" @click="resetFilters">重置</el-button>
         </el-form-item>
       </el-form>
+    </div>
+
+    <!-- 筛选范围提示：跟进状态与客户状态互斥，这里说明锁定关系并提供清除 -->
+    <div v-if="query.followDue" class="scope-hint">
+      <span>{{ scopeHintText }}</span>
+      <span class="scope-hint__spacer"></span>
+      <el-button link type="primary" @click="clearFollowDue">清除</el-button>
     </div>
 
     <!-- 操作按钮区 -->
@@ -94,77 +115,147 @@
 
     <!-- 表格 -->
     <div class="table-card">
-      <el-table v-loading="loading" :data="tableData" border stripe>
-        <el-table-column prop="name" label="姓名" width="100" show-overflow-tooltip />
-        <el-table-column label="性别" width="60" align="center">
-          <template #default="{ row }">{{ row.genderName || '-' }}</template>
-        </el-table-column>
-        <el-table-column prop="phone" label="手机号" width="130" />
-        <el-table-column label="意向车型" min-width="150" show-overflow-tooltip>
-          <template #default="{ row }">
-            {{ row.intentBrandName || '' }} {{ row.intentModelName || '' }}
-            <span v-if="!row.intentModelName" class="text-muted">未指定</span>
-          </template>
-        </el-table-column>
-        <el-table-column label="意向等级" width="90" align="center">
-          <template #default="{ row }">
-            <el-tag :type="levelTagType(row.intentLevel)" size="small">{{
-              row.intentLevelName || row.intentLevel
-            }}</el-tag>
-          </template>
-        </el-table-column>
-        <el-table-column label="来源" width="100">
-          <template #default="{ row }">{{ row.sourceName || '-' }}</template>
-        </el-table-column>
-        <el-table-column label="状态" width="90" align="center">
-          <template #default="{ row }">
-            <el-tag :type="statusTagType(row.status)">{{ row.statusName || row.status }}</el-tag>
-          </template>
-        </el-table-column>
-        <el-table-column label="归属销售" width="100">
-          <template #default="{ row }">{{ row.salesName || '-' }}</template>
-        </el-table-column>
-        <el-table-column label="下次跟进" width="150">
-          <template #default="{ row }">{{ formatDate(row.nextFollowTime, true) }}</template>
-        </el-table-column>
-        <el-table-column label="操作" width="220" fixed="right">
-          <template #default="{ row }">
-            <el-button link type="primary" @click="openView(row)">详情</el-button>
-            <el-button
-              v-permission="[ROLE.ADMIN, ROLE.SALES]"
-              link
-              type="primary"
-              @click="openEdit(row)"
-            >
-              编辑
-            </el-button>
-            <el-button v-permission="[ROLE.ADMIN]" link type="warning" @click="openAssign(row)">
-              转移
-            </el-button>
-            <el-button
-              v-permission="[ROLE.ADMIN, ROLE.SALES]"
-              link
-              type="danger"
-              @click="remove(row)"
-            >
-              删除
-            </el-button>
-          </template>
-        </el-table-column>
-      </el-table>
+      <!-- 刷新失败：保留上次数据并提示，不退回空态 -->
+      <el-alert
+        v-if="error && tableData.length"
+        class="table-card__alert"
+        type="warning"
+        :closable="false"
+        show-icon
+        title="刷新失败，显示上次数据"
+      />
 
-      <div class="pagination-bar">
-        <el-pagination
-          v-model:current-page="pagination.pageNum"
-          v-model:page-size="pagination.pageSize"
-          :total="pagination.total"
-          :page-sizes="pagination.pageSizes"
-          layout="total, sizes, prev, pager, next, jumper"
-          background
-          @current-change="handlePageChange"
-          @size-change="handleSizeChange"
-        />
+      <!-- 首次加载失败：错误态与空态互斥 -->
+      <div v-if="error && !loaded" class="state-block">
+        <el-icon class="state-block__icon"><WarningFilled /></el-icon>
+        <div class="state-block__title">加载失败</div>
+        <div class="state-block__desc">客户列表加载失败，请检查网络后重试</div>
+        <div class="state-block__actions">
+          <el-button type="primary" :icon="Refresh" @click="load">重试</el-button>
+        </div>
       </div>
+
+      <template v-else>
+        <el-table
+          v-loading="loading"
+          :data="tableData"
+          border
+          stripe
+          :row-class-name="rowClassName"
+        >
+          <el-table-column label="姓名" width="90" show-overflow-tooltip>
+            <template #default="{ row }">
+              <span
+                v-if="followState(row).kind === 'overdue'"
+                class="overdue-dot"
+                aria-hidden="true"
+              ></span>
+              {{ row.name }}
+            </template>
+          </el-table-column>
+          <el-table-column label="性别" width="56" align="center">
+            <template #default="{ row }">{{ row.genderName || '-' }}</template>
+          </el-table-column>
+          <el-table-column prop="phone" label="手机号" width="120" />
+          <el-table-column label="意向车型" min-width="140" show-overflow-tooltip>
+            <template #default="{ row }">
+              {{ row.intentBrandName || '' }} {{ row.intentModelName || '' }}
+              <span v-if="!row.intentModelName" class="text-muted">未指定</span>
+            </template>
+          </el-table-column>
+          <el-table-column label="意向等级" width="84" align="center">
+            <template #default="{ row }">
+              <el-tag :type="levelTagType(row.intentLevel)" size="small">{{
+                row.intentLevelName || row.intentLevel
+              }}</el-tag>
+            </template>
+          </el-table-column>
+          <el-table-column label="来源" width="90">
+            <template #default="{ row }">{{ row.sourceName || '-' }}</template>
+          </el-table-column>
+          <el-table-column label="状态" width="84" align="center">
+            <template #default="{ row }">
+              <el-tag :type="statusTagType(row.status)">{{ row.statusName || row.status }}</el-tag>
+            </template>
+          </el-table-column>
+          <el-table-column label="归属销售" width="90">
+            <template #default="{ row }">{{ row.salesName || '-' }}</template>
+          </el-table-column>
+          <el-table-column label="下次跟进" width="170">
+            <template #default="{ row }">
+              <template v-if="followState(row).kind === 'overdue'">
+                <span class="text-danger">{{ formatDate(row.nextFollowTime, true) }}</span>
+                <el-tag size="small" class="tag-overdue" style="margin-left: 6px">
+                  逾期 {{ followState(row).days }} 天
+                </el-tag>
+              </template>
+              <template v-else-if="followState(row).kind === 'today'">
+                <span>{{ formatDate(row.nextFollowTime, true) }}</span>
+                <el-tag size="small" class="tag-today" style="margin-left: 6px">今日</el-tag>
+              </template>
+              <span v-else class="text-muted">{{ formatDate(row.nextFollowTime, true) }}</span>
+            </template>
+          </el-table-column>
+          <el-table-column label="操作" width="200" fixed="right">
+            <template #default="{ row }">
+              <el-button link type="primary" @click="openView(row)">详情</el-button>
+              <el-button
+                v-permission="[ROLE.ADMIN, ROLE.SALES]"
+                link
+                type="primary"
+                @click="openEdit(row)"
+              >
+                编辑
+              </el-button>
+              <el-button v-permission="[ROLE.ADMIN]" link type="warning" @click="openAssign(row)">
+                转移
+              </el-button>
+              <el-button
+                v-permission="[ROLE.ADMIN, ROLE.SALES]"
+                link
+                type="danger"
+                @click="remove(row)"
+              >
+                删除
+              </el-button>
+            </template>
+          </el-table-column>
+
+          <template #empty>
+            <div class="state-block">
+              <el-empty :image-size="72">
+                <template #description>
+                  <div class="state-block__title">{{ emptyTitle }}</div>
+                  <div class="state-block__desc">{{ emptyDesc }}</div>
+                </template>
+                <el-button
+                  v-if="!hasFilter"
+                  v-permission="[ROLE.ADMIN, ROLE.SALES]"
+                  type="primary"
+                  :icon="Plus"
+                  @click="openCreate"
+                >
+                  新增客户
+                </el-button>
+                <el-button v-else :icon="Refresh" @click="resetFilters">清空筛选</el-button>
+              </el-empty>
+            </div>
+          </template>
+        </el-table>
+
+        <div class="pagination-bar">
+          <el-pagination
+            v-model:current-page="pagination.pageNum"
+            v-model:page-size="pagination.pageSize"
+            :total="pagination.total"
+            :page-sizes="pagination.pageSizes"
+            layout="total, sizes, prev, pager, next, jumper"
+            background
+            @current-change="handlePageChange"
+            @size-change="handleSizeChange"
+          />
+        </div>
+      </template>
     </div>
 
     <!-- 新增 / 编辑弹窗 -->
@@ -266,130 +357,13 @@
       </template>
     </el-dialog>
 
-    <!-- 详情抽屉（客户信息 + 跟进记录） -->
-    <el-drawer v-model="drawerVisible" :title="`客户详情 - ${detail?.name || ''}`" size="480px">
-      <template v-if="detail">
-        <el-descriptions :column="1" border size="small">
-          <el-descriptions-item label="姓名">{{ detail.name }}</el-descriptions-item>
-          <el-descriptions-item label="性别">{{ detail.genderName || '-' }}</el-descriptions-item>
-          <el-descriptions-item label="手机号">{{ detail.phone }}</el-descriptions-item>
-          <el-descriptions-item label="意向车型">
-            {{ detail.intentBrandName || '' }} {{ detail.intentModelName || '未指定' }}
-          </el-descriptions-item>
-          <el-descriptions-item label="意向等级">
-            {{ detail.intentLevelName || detail.intentLevel }}
-          </el-descriptions-item>
-          <el-descriptions-item label="客户来源">{{
-            detail.sourceName || '-'
-          }}</el-descriptions-item>
-          <el-descriptions-item label="状态">{{
-            detail.statusName || detail.status
-          }}</el-descriptions-item>
-          <el-descriptions-item label="归属销售">{{
-            detail.salesName || '-'
-          }}</el-descriptions-item>
-          <el-descriptions-item label="下次跟进">{{
-            formatDate(detail.nextFollowTime, true)
-          }}</el-descriptions-item>
-          <el-descriptions-item label="创建时间">{{
-            formatDate(detail.createTime, true)
-          }}</el-descriptions-item>
-          <el-descriptions-item v-if="detail.remark" label="备注">{{
-            detail.remark
-          }}</el-descriptions-item>
-        </el-descriptions>
-
-        <!-- 跟进记录 -->
-        <div class="follow-section">
-          <div class="follow-section__header">
-            <span class="follow-section__title">跟进记录</span>
-            <el-button
-              v-permission="[ROLE.ADMIN, ROLE.SALES]"
-              type="primary"
-              size="small"
-              :icon="Plus"
-              @click="toggleFollowForm"
-            >
-              新增跟进
-            </el-button>
-          </div>
-
-          <el-form
-            v-if="followFormVisible"
-            ref="followFormRef"
-            :model="followForm"
-            :rules="followRules"
-            class="follow-form"
-            label-width="80px"
-          >
-            <el-form-item label="方式" prop="followWay">
-              <el-select v-model="followForm.followWay" placeholder="请选择" style="width: 100%">
-                <el-option
-                  v-for="item in followWayOptions"
-                  :key="item.value"
-                  :label="item.label"
-                  :value="Number(item.value)"
-                />
-              </el-select>
-            </el-form-item>
-            <el-form-item label="内容" prop="content">
-              <el-input
-                v-model="followForm.content"
-                type="textarea"
-                :rows="2"
-                maxlength="1000"
-                placeholder="跟进内容"
-              />
-            </el-form-item>
-            <el-form-item label="下次跟进" prop="nextFollowTime">
-              <el-date-picker
-                v-model="followNextDate"
-                type="date"
-                value-format="YYYY-MM-DD"
-                placeholder="选择日期"
-                style="width: 150px"
-              />
-              <el-time-picker
-                v-model="followNextTime"
-                value-format="HH:mm:ss"
-                placeholder="时分秒"
-                style="width: 130px; margin-left: 8px"
-              />
-            </el-form-item>
-            <el-form-item>
-              <el-button
-                type="primary"
-                size="small"
-                :loading="followSubmitting"
-                @click="submitFollow"
-              >
-                提交
-              </el-button>
-              <el-button size="small" @click="toggleFollowForm">取消</el-button>
-            </el-form-item>
-          </el-form>
-
-          <el-timeline v-if="followUps.length" class="follow-timeline">
-            <el-timeline-item
-              v-for="f in followUps"
-              :key="f.id"
-              :timestamp="formatDate(f.followTime, true)"
-              placement="top"
-            >
-              <div class="follow-item">
-                <el-tag size="small" type="info">{{ f.followWayName || f.followWay }}</el-tag>
-                <span class="follow-item__sales">{{ f.salesName || '' }}</span>
-              </div>
-              <div class="follow-item__content">{{ f.content }}</div>
-              <div v-if="f.nextFollowTime" class="follow-item__next text-muted">
-                下次跟进：{{ formatDate(f.nextFollowTime, true) }}
-              </div>
-            </el-timeline-item>
-          </el-timeline>
-          <el-empty v-else description="暂无跟进记录" :image-size="60" />
-        </div>
-      </template>
-    </el-drawer>
+    <!-- 详情抽屉（客户信息 + 跟进记录 + 为客户开单） -->
+    <CustomerDetailDrawer
+      v-model="drawerVisible"
+      :customer-id="currentCustomerId"
+      :customer-name="currentCustomerName"
+      @changed="load"
+    />
 
     <!-- 转移归属弹窗 -->
     <el-dialog
@@ -422,18 +396,23 @@
 /**
  * 客户管理页（需求 5.3，FR-3.x）。
  * 权限：查询四角色；新增/编辑/删除 ADMIN、SALES（本人）；转移仅 ADMIN；跟进查询/新增同上（后端双重校验）。
+ *
+ * 跟进闭环（本轮）：
+ * - 「跟进状态」筛选映射 followDue=TODAY|OVERDUE，由服务端计算时间边界（SALES 自动限定本人）；
+ *   选中后客户状态锁定「跟进中」，并在搜索区下方说明范围，避免两个条件互相矛盾；
+ * - 「下次跟进」按自然日标出逾期 / 今日，逾期行弱提示（不整行红字）；
+ * - 首页工作台深链（?followDue=）与快捷入口（?action=create）在 onMounted 与 route.query 变更时生效
+ *   （keep-alive 下同组件复用不会重新挂载）。
  */
 import { computed, onMounted, reactive, ref, watch } from 'vue'
-import { Plus, Refresh, Search } from '@element-plus/icons-vue'
+import { useRoute, useRouter } from 'vue-router'
+import { Plus, Refresh, Search, WarningFilled } from '@element-plus/icons-vue'
 import {
   pageCustomers,
-  getCustomer,
   createCustomer,
   updateCustomer,
   deleteCustomer,
-  assignCustomer,
-  listFollowUps,
-  addFollowUp
+  assignCustomer
 } from '@/api/customer'
 import { getBrandOptions, getModelOptions } from '@/api/brandModel'
 import { pageEmployees } from '@/api/employee'
@@ -444,19 +423,28 @@ import { rules } from '@/utils/validate'
 import { deepClone, formatDate } from '@/utils'
 import { useUserStore } from '@/store/user'
 import { DICT_CODE, ROLE } from '@/utils/constants'
+import CustomerDetailDrawer from './components/CustomerDetailDrawer.vue'
+
+/** 跟进状态筛选值（与后端 CustomerQuery.followDue 一致） */
+const FOLLOW_DUE = { TODAY: 'TODAY', OVERDUE: 'OVERDUE' }
+
+const route = useRoute()
+const router = useRouter()
 
 const { options: genderOptions } = useDict(DICT_CODE.GENDER)
 const { options: levelOptions } = useDict(DICT_CODE.INTENT_LEVEL)
 const { options: sourceOptions } = useDict(DICT_CODE.CUSTOMER_SOURCE)
 const { options: statusOptions } = useDict(DICT_CODE.CUSTOMER_STATUS)
-const { options: followWayOptions } = useDict(DICT_CODE.FOLLOW_WAY)
 
 const userStore = useUserStore()
 const isAdmin = computed(() => userStore.role === ROLE.ADMIN)
+const canCreate = computed(() => userStore.hasRole([ROLE.ADMIN, ROLE.SALES]))
 
 const {
   tableData,
   loading,
+  error,
+  loaded,
   query,
   pagination,
   load,
@@ -467,10 +455,13 @@ const {
   reloadAfterRemove
 } = usePagination(pageCustomers, {
   keyword: '',
+  followDue: '',
   intentLevel: '',
   status: '',
   source: '',
-  salesId: ''
+  salesId: '',
+  // 意向车型深链参数（首页车型维度下钻，服务端 CustomerQuery.modelId）
+  modelId: ''
 })
 
 const brandOptions = ref([])
@@ -510,16 +501,15 @@ const formRules = {
 
 // 详情抽屉
 const drawerVisible = ref(false)
-const detail = ref(null)
-const followUps = ref([])
-const followFormVisible = ref(false)
-const followSubmitting = ref(false)
-const followFormRef = ref(null)
-const followForm = reactive({ followWay: '', content: '', nextFollowTime: '' })
-const followRules = {
-  followWay: [rules.required('请选择跟进方式', 'change')],
-  content: [rules.required('请输入跟进内容')]
-}
+const currentCustomerId = ref(null)
+const currentCustomerName = ref('')
+
+// 转移归属
+const assignVisible = ref(false)
+const assignSubmitting = ref(false)
+const assignCustomerName = ref('')
+const assignCustomerId = ref(null)
+const assignSalesId = ref('')
 
 /**
  * 下次跟进时间拆成「日期 + 时分秒」两个下拉控件（el-date-picker / el-time-picker），
@@ -544,18 +534,28 @@ const {
   time: nextTime,
   sync: syncNextSplit
 } = useSplitDateTime(form, 'nextFollowTime')
-const {
-  date: followNextDate,
-  time: followNextTime,
-  sync: syncFollowSplit
-} = useSplitDateTime(followForm, 'nextFollowTime')
 
-// 转移归属
-const assignVisible = ref(false)
-const assignSubmitting = ref(false)
-const assignCustomerName = ref('')
-const assignCustomerId = ref(null)
-const assignSalesId = ref('')
+const scopeHintText = computed(() =>
+  query.followDue === FOLLOW_DUE.OVERDUE
+    ? '正在查看已逾期客户，按逾期天数从多到少优先处理；客户状态已锁定为「跟进中」'
+    : '正在查看今日待跟进的客户；客户状态已锁定为「跟进中」'
+)
+
+const hasFilter = computed(() =>
+  Boolean(
+    query.keyword ||
+    query.followDue ||
+    query.intentLevel ||
+    query.status !== '' ||
+    query.source !== '' ||
+    query.salesId !== ''
+  )
+)
+
+const emptyTitle = computed(() => (hasFilter.value ? '没有找到符合条件的客户' : '还没有客户'))
+const emptyDesc = computed(() =>
+  hasFilter.value ? '试试调整关键字或筛选条件' : '录入客户后即可开始跟进与开单'
+)
 
 function levelTagType(level) {
   return { H: 'danger', A: 'warning', B: 'primary', C: 'info' }[level] || 'info'
@@ -564,6 +564,113 @@ function levelTagType(level) {
 function statusTagType(status) {
   return { 1: 'primary', 2: 'success', 3: 'info' }[status] || 'info'
 }
+
+/**
+ * 逾期 / 今日判定。
+ * 仅「跟进中」且下次跟进时间非空时参与；已成交/已流失永不标逾期。
+ * 按自然日比较（先经 formatDate 归一化，兼容后端数组形态的日期）。
+ */
+function followState(row) {
+  if (row?.status !== 1) return { kind: 'none', days: 0 }
+  const text = formatDate(row.nextFollowTime, true)
+  if (text === '-') return { kind: 'none', days: 0 }
+  const today = new Date()
+  today.setHours(0, 0, 0, 0)
+  const target = new Date(`${text.slice(0, 10)}T00:00:00`)
+  const days = Math.round((today.getTime() - target.getTime()) / 86400000)
+  if (days > 0) return { kind: 'overdue', days }
+  if (days === 0) return { kind: 'today', days: 0 }
+  return { kind: 'future', days: 0 }
+}
+
+function rowClassName({ row }) {
+  return followState(row).kind === 'overdue' ? 'is-overdue' : ''
+}
+
+// ---------- 路由参数（白名单：followDue / status / modelId / action / customerId） ----------
+
+function normalizeFollowDue(value) {
+  return value === FOLLOW_DUE.TODAY || value === FOLLOW_DUE.OVERDUE ? value : ''
+}
+
+function normalizeStatus(value) {
+  const num = Number(value)
+  return [1, 2, 3].includes(num) ? num : ''
+}
+
+/** 意向车型 ID：仅接受正整数，非法值按未传处理 */
+function normalizeModelId(value) {
+  const num = Number(value)
+  return Number.isInteger(num) && num > 0 ? num : ''
+}
+
+/** 上次已应用的筛选签名，避免路由清理/重复导航触发多余请求 */
+let appliedQueryKey = '__init__'
+
+/**
+ * 应用路由筛选条件并查询。
+ * @returns {boolean} 是否触发了查询
+ */
+function applyRouteQuery() {
+  const followDue = normalizeFollowDue(route.query.followDue)
+  // 跟进状态非空时与服务端一致：客户状态固定「跟进中」
+  const status = followDue ? 1 : normalizeStatus(route.query.status)
+  const modelId = normalizeModelId(route.query.modelId)
+  const key = `${followDue}|${status}|${modelId}`
+  if (key === appliedQueryKey) return false
+  appliedQueryKey = key
+  query.followDue = followDue
+  query.status = status
+  query.modelId = modelId
+  search()
+  return true
+}
+
+/** 清除 URL 上的指定参数，保留其余业务参数 */
+function cleanRouteQuery(...keys) {
+  const next = { ...route.query }
+  keys.forEach(key => delete next[key])
+  router.replace({ path: route.path, query: next })
+}
+
+/** 快捷入口 ?action=create：打开新增弹窗并清掉 query，避免刷新重复弹窗 */
+function handleActionQuery() {
+  if (route.query.action !== 'create') return
+  if (!canCreate.value) {
+    cleanRouteQuery('action')
+    return
+  }
+  openCreate()
+  cleanRouteQuery('action')
+}
+
+function onFollowDueChange() {
+  // 选中跟进状态时客户状态锁定「跟进中」；清空后一并恢复「全部」，避免筛选条件残留
+  query.status = query.followDue ? 1 : ''
+  appliedQueryKey = `${query.followDue}|${query.status}|${query.modelId || ''}`
+  const next = { ...route.query }
+  if (query.followDue) next.followDue = query.followDue
+  else delete next.followDue
+  router.replace({ path: route.path, query: next })
+  search()
+}
+
+function clearFollowDue() {
+  query.followDue = ''
+  query.status = ''
+  appliedQueryKey = `||${query.modelId || ''}`
+  cleanRouteQuery('followDue', 'status')
+  search()
+}
+
+/** 重置：条件回初始值，同时清掉 URL 上的筛选参数 */
+function resetFilters() {
+  appliedQueryKey = '||'
+  cleanRouteQuery('followDue', 'status', 'modelId')
+  reset()
+}
+
+// ---------- 数据加载 ----------
 
 async function loadBrands() {
   brandOptions.value = (await getBrandOptions())?.data || []
@@ -605,7 +712,8 @@ async function fillForm(row) {
     intentLevel: row.intentLevel || 'C',
     source: row.source,
     salesId: row.salesId || '',
-    nextFollowTime: formatDate(row.nextFollowTime, true),
+    nextFollowTime:
+      formatDate(row.nextFollowTime, true) === '-' ? '' : formatDate(row.nextFollowTime, true),
     remark: row.remark || ''
   })
   formModelOptions.value = row.intentBrandId
@@ -659,46 +767,10 @@ async function remove(row) {
   }
 }
 
-async function openView(row) {
+function openView(row) {
+  currentCustomerId.value = row.id
+  currentCustomerName.value = row.name
   drawerVisible.value = true
-  followFormVisible.value = false
-  await loadDetail(row.id)
-}
-
-async function loadDetail(id) {
-  const res = await getCustomer(id)
-  detail.value = res?.data || null
-  await loadFollowUps(id)
-}
-
-async function loadFollowUps(customerId) {
-  const res = await listFollowUps(customerId)
-  followUps.value = res?.data || []
-}
-
-function toggleFollowForm() {
-  followFormVisible.value = !followFormVisible.value
-  if (followFormVisible.value) {
-    Object.assign(followForm, { followWay: '', content: '', nextFollowTime: '' })
-    syncFollowSplit()
-  }
-}
-
-async function submitFollow() {
-  const valid = await followFormRef.value.validate().catch(() => false)
-  if (!valid) return
-
-  followSubmitting.value = true
-  try {
-    await addFollowUp(detail.value.id, followForm)
-    notify.success('跟进已登记')
-    toggleFollowForm()
-    await loadDetail(detail.value.id)
-  } catch {
-    // 拦截器已提示
-  } finally {
-    followSubmitting.value = false
-  }
 }
 
 function openAssign(row) {
@@ -726,63 +798,79 @@ async function submitAssign() {
   }
 }
 
+/**
+ * 深链直达详情：`/customer/:id`（消息跳转 BizType.CUSTOMER）或 `?customerId=`。
+ * 此处无列表行上下文，姓名留空，由抽屉内详情接口返回的姓名兜底。
+ */
+function syncRouteTarget() {
+  const id = route.params.id || route.query.customerId
+  if (!id) return
+  currentCustomerId.value = id
+  currentCustomerName.value = ''
+  drawerVisible.value = true
+}
+
+watch(
+  () => [route.query.followDue, route.query.status, route.query.modelId],
+  () => applyRouteQuery()
+)
+
+watch(
+  () => route.query.action,
+  () => handleActionQuery()
+)
+
+watch(
+  () => route.params.id,
+  () => syncRouteTarget()
+)
+
+watch(
+  () => route.query.customerId,
+  () => syncRouteTarget()
+)
+
 onMounted(() => {
-  load()
   loadBrands()
   loadSales()
+  // 首次进入：有深链参数则按参数查询，否则普通加载
+  appliedQueryKey = '__init__'
+  applyRouteQuery()
+  handleActionQuery()
+  syncRouteTarget()
 })
 </script>
 
 <style scoped lang="scss">
-.follow-section {
-  margin-top: 20px;
+@use '@/assets/styles/variables.scss' as *;
 
-  &__header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 12px;
-  }
-
-  &__title {
-    font-size: 14px;
-    font-weight: 600;
-    color: #303133;
+.table-card {
+  &__alert {
+    margin: 12px;
+    width: auto;
   }
 }
 
-.follow-form {
-  padding: 12px;
-  margin-bottom: 12px;
-  background-color: #f5f7fa;
-  border-radius: 4px;
+.state-block {
+  :deep(.el-empty) {
+    padding: 0;
+  }
 }
 
-.follow-timeline {
-  padding-left: 4px;
+// 逾期行弱提示：浅红底 + 姓名前红点，不整行红字（避免表格噪点）
+:deep(.is-overdue) {
+  td {
+    background-color: rgba(176, 114, 107, 0.045) !important;
+  }
 }
 
-.follow-item {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-
-  &__sales {
-    font-size: 12px;
-    color: #909399;
-  }
-
-  &__content {
-    margin-top: 4px;
-    font-size: 13px;
-    line-height: 1.6;
-    color: #303133;
-    white-space: pre-wrap;
-  }
-
-  &__next {
-    margin-top: 4px;
-    font-size: 12px;
-  }
+.overdue-dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: 5px;
+  vertical-align: middle;
+  background-color: $color-danger;
+  border-radius: 50%;
 }
 </style>
