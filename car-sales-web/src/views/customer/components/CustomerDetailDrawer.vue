@@ -4,6 +4,7 @@
     size="480px"
     :close-on-click-modal="false"
     @update:model-value="val => emit('update:modelValue', val)"
+    @closed="onDrawerClosed"
   >
     <template #header>
       <div class="drawer-head">
@@ -16,6 +17,28 @@
         </el-tag>
       </div>
     </template>
+
+    <!-- 来自消息提示条（界面规格 §7.2 / §7.3）：详情加载失败时仍保留 -->
+    <div v-if="fromMsgVisible" class="from-msg" role="status">
+      <el-icon class="from-msg__icon"><Bell /></el-icon>
+      <div class="from-msg__body">
+        <div class="from-msg__main">
+          <span class="from-msg__label">{{ fromMsgLabel }}</span>
+          <span v-if="msgTitle" class="from-msg__title">· {{ msgTitle }}</span>
+        </div>
+      </div>
+      <div class="from-msg__actions">
+        <el-button link type="primary" @click="goMessageCenter">查看消息中心</el-button>
+        <button
+          type="button"
+          class="from-msg__close"
+          aria-label="关闭消息提示"
+          @click="closeFromMsg"
+        >
+          <el-icon><Close /></el-icon>
+        </button>
+      </div>
+    </div>
 
     <!-- 详情加载：先占位，避免抽屉空白 -->
     <el-skeleton v-if="detailLoading" :rows="6" animated />
@@ -182,8 +205,8 @@
  * 本组件不直接写订单表单，避免与订单页并行改动冲突）。
  */
 import { computed, reactive, ref, watch } from 'vue'
-import { useRouter } from 'vue-router'
-import { Plus, Refresh, WarningFilled } from '@element-plus/icons-vue'
+import { useRoute, useRouter } from 'vue-router'
+import { Bell, Close, Plus, Refresh, WarningFilled } from '@element-plus/icons-vue'
 import { getCustomer, listFollowUps, addFollowUp } from '@/api/customer'
 import { useDict } from '@/composables/useDict'
 import { notify } from '@/utils/ui'
@@ -203,9 +226,50 @@ const props = defineProps({
 
 const emit = defineEmits(['update:modelValue', 'changed'])
 
+const route = useRoute()
 const router = useRouter()
 const userStore = useUserStore()
 const { options: followWayOptions } = useDict(DICT_CODE.FOLLOW_WAY)
+
+// ---------------- 「来自消息」提示条（界面规格 §7.2 / §7.3） ----------------
+const fromMsgDismissed = ref(false)
+const fromMsgVisible = computed(() => route.query.fromMsg === '1' && !fromMsgDismissed.value)
+const msgTitle = computed(() => {
+  const raw = route.query.msgTitle
+  return (Array.isArray(raw) ? raw[0] : raw) || ''
+})
+const fromMsgLabel = computed(() => (msgTitle.value ? '来自消息' : '来自消息提醒'))
+
+/** 去掉提示条相关参数，保留 id 等业务参数 */
+function queryWithoutMsg() {
+  const next = { ...route.query }
+  ;['fromMsg', 'msgId', 'msgTitle'].forEach(key => delete next[key])
+  return next
+}
+
+/** 关闭提示条：本次停留不再出现，刷新也不出现（URL 参数一并清理） */
+function closeFromMsg() {
+  fromMsgDismissed.value = true
+  router.replace({ path: route.path, query: queryWithoutMsg() })
+}
+
+function goMessageCenter() {
+  router.push('/messages')
+}
+
+/** 在 /customer/:id 关闭抽屉后回到列表页，避免停留在空白详情路由 */
+function onDrawerClosed() {
+  if (route.name === 'CustomerDetail') {
+    router.replace({ path: '/customer/list', query: queryWithoutMsg() })
+  }
+}
+
+watch(
+  () => props.modelValue,
+  visible => {
+    if (visible) fromMsgDismissed.value = false
+  }
+)
 
 const detail = ref(null)
 const detailLoading = ref(false)

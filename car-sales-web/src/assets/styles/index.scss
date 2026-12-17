@@ -283,6 +283,126 @@ a {
   }
 }
 
+/* ---------- 消息跳转落地提示条（界面规格 §7.2） ---------- */
+.from-msg {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  padding: 10px 14px;
+  margin-bottom: 14px;
+  background-color: #f8f3e8;
+  border: 1px solid rgba(201, 169, 106, 0.45);
+  border-left: 3px solid $gold-deep;
+  border-radius: $radius;
+
+  &__icon {
+    flex-shrink: 0;
+    font-size: 16px;
+    color: $gold-deep;
+  }
+
+  &__body {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+
+  &__main {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    min-width: 0;
+    font-size: 13px;
+    line-height: 1.4;
+    color: $ink;
+  }
+
+  &__label {
+    flex-shrink: 0;
+    font-weight: 600;
+    color: $ink;
+  }
+
+  &__title {
+    overflow: hidden;
+    font-size: 13px;
+    color: $ink-2;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &__sub {
+    font-size: 12px;
+    color: $ink-2;
+  }
+
+  &__actions {
+    display: flex;
+    flex-shrink: 0;
+    gap: 8px;
+    align-items: center;
+    margin-left: auto;
+
+    .el-button.is-link {
+      font-size: 12px;
+      color: $ink-2;
+
+      &:hover {
+        color: $gold-deep;
+      }
+    }
+  }
+
+  &__close {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 2px;
+    font-size: 16px;
+    color: $muted;
+    cursor: pointer;
+    background: transparent;
+    border: none;
+    border-radius: 3px;
+
+    &:hover,
+    &:focus-visible {
+      color: $ink-2;
+    }
+
+    &:focus-visible {
+      outline: 2px solid rgba(166, 136, 74, 0.45);
+      outline-offset: 1px;
+    }
+  }
+}
+
+/* ---------- 订单预填提示（订单页承接客户开单） ---------- */
+.prefill-alert {
+  margin-bottom: 14px;
+}
+
+/* ---------- 库存预警消息目标行高亮（界面规格 §7.4） ---------- */
+.row--msg-target td {
+  background-color: rgba(201, 169, 106, 0.1) !important;
+}
+
+.row--msg-target td:first-child {
+  box-shadow: inset 3px 0 0 $gold-deep;
+}
+
+/* ---------- 表格内 link 按钮状态安全色（小字对比度，界面规格 §1.2） ---------- */
+.el-button.is-link.el-button--success {
+  color: $success-text;
+}
+
+.el-button.is-link.el-button--warning {
+  color: $warning-text;
+}
+
 /* ---------- 跟进逾期 / 今日标签（表格与抽屉共用） ---------- */
 .tag-overdue {
   --el-tag-text-color: #{$danger-text};

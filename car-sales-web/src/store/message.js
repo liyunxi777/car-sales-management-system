@@ -115,7 +115,17 @@ export const useMessageStore = defineStore('message', () => {
     const bizId = message.bizId
     if (bizId === null || bizId === undefined || bizId === '') return null
     try {
-      return generator(String(bizId))
+      const target = generator(String(bizId))
+      // 落地页据此显示「来自消息」提示条（界面规格 §7.1）；保留原 query（如库存预警 modelId）
+      return {
+        ...target,
+        query: {
+          ...(target.query || {}),
+          fromMsg: '1',
+          msgId: String(message.messageId ?? ''),
+          msgTitle: message.title || ''
+        }
+      }
     } catch {
       return null
     }
