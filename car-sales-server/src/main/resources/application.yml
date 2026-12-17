@@ -1,5 +1,8 @@
 server:
+  # 非 dev 环境默认端口；本地开发由 application-dev.yml 统一为 18080（与前端代理一致）
   port: 8080
+  # 优雅停机：等待处理中的请求完成后再关闭（默认最多 30s，见 spring.lifecycle）
+  shutdown: graceful
   servlet:
     context-path: /
     encoding:
@@ -14,6 +17,9 @@ spring:
     name: car-sales-server
   profiles:
     active: dev
+  lifecycle:
+    # 优雅停机等待上限（配合 server.shutdown=graceful）
+    timeout-per-shutdown-phase: 30s
   mvc:
     # 未匹配到任何路由时抛 NoHandlerFoundException，交给 GlobalExceptionHandler 返回统一 Result
     throw-exception-if-no-handler-found: true
@@ -70,6 +76,14 @@ app:
   stock:
     default-alert-min: 2
     default-alert-max: 20
+  # 跟进到期提醒扫描（FR-3.6 / FR-11.4）：默认每 10 分钟扫描一次到期客户
+  follow-up:
+    remind-cron: "0 */10 * * * ?"
+  # 异步导出文件保留策略（FR-10.9：到期自动清理）
+  export:
+    retention-days: 7
+    # 每天 03:30 清理超过保留期的导出文件
+    cleanup-cron: "0 30 3 * * ?"
 
 logging:
   level:

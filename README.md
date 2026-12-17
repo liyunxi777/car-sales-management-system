@@ -117,10 +117,12 @@ mysql -uroot -p car_sales < sql/init.sql     # 基础数据（幂等）
 ```bash
 cd car-sales-server
 # 数据库连接走环境变量 DB_USERNAME / DB_PASSWORD，默认 root
-mvn spring-boot:run -Dspring-boot.run.arguments="--server.port=18080"
+mvn spring-boot:run
 ```
 
-后端默认端口 `8080`（`application.yml`），本地开发推荐 `18080`（前端 `.env.development` 的 `VITE_PROXY_TARGET` 默认指向该端口）。
+- 开发环境（默认 `spring.profiles.active=dev`）端口固定 `18080`（`application-dev.yml`，可用 `APP_SERVER_PORT` 覆盖），与前端 `.env.development` 的 `VITE_PROXY_TARGET` 一致；
+- 非 dev 环境默认端口 `8080`（`application.yml`）；已开启优雅停机（`server.shutdown=graceful`，等待上限 30s）；
+- 探针端点（根路径、无需登录）：`GET /health` 存活检查；`GET /ready` 就绪检查（校验数据库连接，不可用时返回 503）。
 
 ### 3. 启动前端
 
